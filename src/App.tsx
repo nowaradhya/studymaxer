@@ -485,7 +485,7 @@ export function App() {
               </span>
             )}
 
-            {mode === 'sample' ? (
+            {mode === 'sample' && (
               <>
                 <button
                   type="button"
@@ -504,16 +504,6 @@ export function App() {
                   Main App
                 </button>
               </>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => handleSwitchMode('sample')}
-                title="Open /sample demo walkthrough"
-              >
-                <Sparkles size={13} />
-                Sample Mode
-              </button>
             )}
 
             {plannerState.logs.length > 0 && (

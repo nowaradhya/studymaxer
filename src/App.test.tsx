@@ -28,6 +28,7 @@ describe('Study Maxer App Integration (/, /sample, F1–F6)', () => {
     signInWithNameAndClass('Sam', 'Class 12');
     expect(screen.getByText(/Sam · Class 12/i)).toBeInTheDocument();
     expect(screen.getByText(/Your study log is empty/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sample Mode/i })).not.toBeInTheDocument();
 
     // Persists profile and empty state across refresh
     unmount();

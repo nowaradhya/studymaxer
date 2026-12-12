@@ -162,42 +162,35 @@ export function ProfileOnboarding({
           </button>
         </form>
 
-        <div className="onboarding-footer">
-          {isSample ? (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onSwitchMode('main')}
-            >
-              Switch to Clean Main App (/)
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-accent btn-sm"
-              onClick={() => onSwitchMode('sample')}
-            >
-              <Sparkles size={13} />
-              Try Demo with Sample Data (/sample)
-            </button>
-          )}
+        {(isSample || !isInstalled) && (
+          <div className="onboarding-footer">
+            {isSample && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onSwitchMode('main')}
+              >
+                Switch to Clean Main App (/)
+              </button>
+            )}
 
-          {!isInstalled && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={onInstallClick}
-              title={
-                canOneClickInstall
-                  ? 'Install Study Maxer on your device in one click'
-                  : 'How to install Study Maxer offline on your device'
-              }
-            >
-              <Download size={13} />
-              Install App
-            </button>
-          )}
-        </div>
+            {!isInstalled && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={onInstallClick}
+                title={
+                  canOneClickInstall
+                    ? 'Install Study Maxer on your device in one click'
+                    : 'How to install Study Maxer offline on your device'
+                }
+              >
+                <Download size={13} />
+                Install App
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </main>
   );
