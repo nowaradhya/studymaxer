@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Neo-editorial shadow layer -->
+  <rect x="12" y="12" width="108" height="108" rx="24" fill="#111111" />
+  <!-- Electric lime main badge -->
+  <rect x="6" y="6" width="108" height="108" rx="24" fill="#C8F96F" stroke="#111111" stroke-width="6" />
+  <!-- Geometric M + upward sprint peak -->
+  <path
+    d="M27 84V39L49 62L60 44L71 62L93 39V84"
+    stroke="#111111"
+    stroke-width="10"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Electric cobalt spark bar -->
+  <path
+    d="M52 28L60 19L68 28"
+    stroke="#2563EB"
+    stroke-width="7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Sprint base accent line -->
+  <rect x="24" y="92" width="72" height="7" rx="3.5" fill="#2563EB" />
+</svg>
