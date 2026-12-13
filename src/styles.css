@@ -1799,36 +1799,36 @@ button {
 }
 
 .animate-rise {
-  animation: riseIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: riseIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .delay-1 {
-  animation-delay: 70ms;
+  animation-delay: 40ms;
 }
 
 .delay-2 {
-  animation-delay: 140ms;
+  animation-delay: 80ms;
 }
 
 .delay-3 {
-  animation-delay: 210ms;
+  animation-delay: 120ms;
 }
 
 .animate-view {
-  animation: viewEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: viewEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-fade {
-  animation: fadeIn 0.18s ease-out both;
+  animation: fadeIn 0.15s ease-out both;
 }
 
 .animate-pop {
-  animation: popIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .iso3d-bar--animated {
   transform-origin: bottom center;
-  animation: barGrow 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: barGrow 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes riseIn {
