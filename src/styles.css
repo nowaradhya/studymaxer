@@ -913,16 +913,24 @@ button {
 .mobile-nav-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.4rem 0.52rem;
+  gap: 0.22rem;
+  padding: 0.36rem 0.44rem;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.69rem;
   font-weight: 700;
   color: #ffffff;
   text-decoration: none;
   background: transparent;
   border: none;
   white-space: nowrap;
+}
+
+@media (min-width: 360px) {
+  .mobile-nav-link {
+    gap: 0.25rem;
+    padding: 0.4rem 0.52rem;
+    font-size: 0.72rem;
+  }
 }
 
 @media (min-width: 420px) {
