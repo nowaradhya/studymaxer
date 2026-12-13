@@ -205,7 +205,7 @@ export function LandingPage({
                 <div className="iso3d-stage landing-visual-stage">
                   {ACCENT_BARS.map((bar, idx) => (
                     <div key={idx} className="iso3d-col">
-                      <div className="iso3d-bar-slot" style={{ height: '126px' }}>
+                      <div className="iso3d-bar-slot landing-visual-bar-slot">
                         <div
                           className={`iso3d-bar iso3d-bar--sequential ${
                             bar.today ? 'iso3d-bar--today' : 'iso3d-bar--active'

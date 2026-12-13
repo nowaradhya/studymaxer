@@ -15,6 +15,9 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ### Minimalist Landing Page (Dark Mode Default)
 ![Study Maxer Landing Page](./docs/landing-desktop.png)
 
+### Mobile Landing Hero (`390×844` — Above the Fold)
+![Study Maxer Mobile Landing Hero](./docs/landing-mobile.png)
+
 ### App Shell — Overview Dashboard (Dark Mode)
 ![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
 
