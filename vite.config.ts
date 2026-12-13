@@ -28,8 +28,8 @@ export default defineConfig({
         short_name: 'Study Maxer',
         description:
           'Smart Study Planner with rolling 7-day analytics, confidence-weighted syllabus readiness, target-date burn rate, and offline PWA support.',
-        theme_color: '#111111',
-        background_color: '#f6f4ee',
+        theme_color: '#09090b',
+        background_color: '#09090b',
         display: 'standalone',
         orientation: 'portrait-primary',
         scope: '/',

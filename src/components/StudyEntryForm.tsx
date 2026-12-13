@@ -72,10 +72,9 @@ export function StudyEntryForm({
     <section id="log-session" className="card" aria-label="Log a study session">
       <div className="card-header">
         <div>
-          <p className="card-eyebrow">New Entry</p>
+          <p className="card-eyebrow">New Session</p>
           <h2 className="card-title">Log Study Session</h2>
         </div>
-        <span className="pill-tag pill-tag--lime mono">F1</span>
       </div>
 
       <form className="form-stack" onSubmit={handleSubmit} noValidate>

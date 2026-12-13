@@ -4,7 +4,7 @@
 
 ## Live Routes: Landing Page (`/`), Main App (`/app`), & Sample Demo (`/sample`)
 
-- **Landing Page (`/`)**: Introduces Study Maxer with a live 3D 7-day sprint preview, feature highlights, build version & last-deployed timestamp, 1-click **Install App** button, and **Open Study Maxer (`/app`)** CTA.
+- **Landing Page (`/`)**: Minimalist dark-first entry with **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and build version + last-deployed metadata. Developed by [Aradhya](https://nowaradhya.vercel.app).
 - **Main App (`/app`)**: Opens with a lightweight **Name & Class** setup (no email, no password, no server account) and launches a multi-view App Shell (`Overview`, `Log Session`, `Syllabus`, `History`) stored in `localStorage`.
 - **Sample & Demo Walkthrough (`/sample` or `/demo`)**: Starts from the exact same **Name & Class** screen so you can walk through the entire onboarding flow from scratch, then automatically opens the App Shell pre-loaded with clearly labeled fictional sample study sessions, syllabus topics, and a milestone target. Use **Reset** in the sidebar/header anytime to replay from start to finish.
 - **One-Click Install & 100% Offline**: Click **Install App** (or use your browser's Add to Home Screen prompt) to install Study Maxer onto mobile or desktop and use it completely offline via Service Worker precaching.

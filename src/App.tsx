@@ -7,9 +7,11 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  Moon,
   PlusCircle,
   RotateCcw,
   Sparkles,
+  Sun,
   Trash2,
   Undo2,
   User,
@@ -25,6 +27,7 @@ import { SubjectChart } from './components/SubjectChart';
 import { SyllabusTracker } from './components/SyllabusTracker';
 import { Weekly3DTracker } from './components/Weekly3DTracker';
 import { usePwaInstall } from './hooks/usePwaInstall';
+import { useTheme } from './hooks/useTheme';
 import type {
   AppMode,
   AppRoute,
@@ -118,6 +121,7 @@ export function App() {
   );
   const toastTimerRef = useRef<number | null>(null);
   const buildInfo = useMemo(() => getBuildMetadata(), []);
+  const { theme, toggleTheme } = useTheme();
 
   const {
     canOneClickInstall,
@@ -209,7 +213,7 @@ export function App() {
         profile,
       }));
       setActiveView('overview');
-      showToast(`Welcome, ${profile.name} (${profile.className})!`);
+      showToast(`Welcome, ${profile.name}`);
     },
     [showToast],
   );
@@ -227,13 +231,13 @@ export function App() {
     setPlannerState(nextState);
     setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
     setActiveView('overview');
-    showToast('Sample demo reset — sign in with Name & Class to start fresh');
+    showToast('Demo reset');
   }, [showToast]);
 
   const handleInstallClick = useCallback(async () => {
     const outcome = await triggerInstall();
     if (outcome === 'accepted') {
-      showToast('Study Maxer installed on your device!');
+      showToast('Study Maxer installed!');
     }
   }, [triggerInstall, showToast]);
 
@@ -397,7 +401,7 @@ export function App() {
         ...prev,
         weeklyGoalHours: newGoalHours,
       }));
-      showToast(`Weekly goal updated to ${newGoalHours} hours`);
+      showToast(`Weekly goal: ${newGoalHours}h`);
     },
     [showToast],
   );
@@ -410,8 +414,8 @@ export function App() {
       }));
       showToast(
         goal
-          ? `Milestone set: ${goal.targetTotalHours}h by ${goal.targetDate}`
-          : 'Target milestone cleared',
+          ? `Milestone: ${goal.targetTotalHours}h by ${goal.targetDate}`
+          : 'Milestone cleared',
       );
     },
     [showToast],
@@ -439,7 +443,7 @@ export function App() {
         ...prev,
         syllabusItems: [newTopic, ...prev.syllabusItems],
       }));
-      showToast(`Added syllabus topic "${item.topic}"`);
+      showToast(`Added "${item.topic}"`);
     },
     [showToast],
   );
@@ -485,7 +489,7 @@ export function App() {
             : item,
         ),
       }));
-      showToast(`Marked topic as ${status}`);
+      showToast(`Status: ${status}`);
     },
     [showToast],
   );
@@ -498,7 +502,7 @@ export function App() {
         ...prev,
         syllabusItems: prev.syllabusItems.filter((i) => i.id !== id),
       }));
-      showToast(`Removed topic "${target.topic}"`);
+      showToast(`Removed "${target.topic}"`);
     },
     [plannerState.syllabusItems, showToast],
   );
@@ -526,7 +530,7 @@ export function App() {
       targetGoal: createSampleTargetGoal(freshToday),
     }));
     setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
-    showToast('Loaded fictional sample sessions & syllabus');
+    showToast('Sample data reloaded');
   }, [showToast]);
 
   const handleQuickLogSubject = useCallback((subject: string) => {
@@ -545,35 +549,31 @@ export function App() {
       <div className="install-modal">
         <div className="card-header">
           <div>
-            <p className="card-eyebrow">Offline App Setup</p>
+            <p className="card-eyebrow">Offline App</p>
             <h2 id="install-modal-title" className="card-title">
               Install Study Maxer
             </h2>
           </div>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-icon btn-sm"
             onClick={dismissManualHint}
             aria-label="Close install guide"
           >
             <X size={14} />
           </button>
         </div>
-        <p style={{ margin: '0 0 0.75rem', fontSize: '0.88rem' }}>
-          Study Maxer works 100% offline once installed on your device:
-        </p>
         <ul style={{ margin: '0 0 1rem', paddingLeft: '1.2rem', fontSize: '0.85rem' }}>
           <li>
-            <strong>Android (Chrome / Edge):</strong> Tap browser menu <strong>⋮</strong> →{' '}
-            <strong>Install app</strong> / <strong>Add to Home screen</strong>.
+            <strong>Android:</strong> Browser menu <strong>⋮</strong> →{' '}
+            <strong>Install app</strong>
           </li>
           <li>
-            <strong>iPhone / iPad (Safari):</strong> Tap <strong>Share</strong> →{' '}
-            <strong>Add to Home Screen</strong>.
+            <strong>iOS Safari:</strong> Tap <strong>Share</strong> →{' '}
+            <strong>Add to Home Screen</strong>
           </li>
           <li>
-            <strong>Desktop (Chrome / Edge):</strong> Click the <strong>Install</strong> icon in the
-            right side of the address bar.
+            <strong>Desktop:</strong> Click the <strong>Install</strong> icon in the address bar
           </li>
         </ul>
         <button
@@ -582,7 +582,7 @@ export function App() {
           style={{ width: '100%' }}
           onClick={dismissManualHint}
         >
-          Got it
+          Done
         </button>
       </div>
     </div>
@@ -593,9 +593,12 @@ export function App() {
       <>
         <LandingPage
           onOpenApp={() => handleNavigateRoute('app')}
+          onOpenDemo={() => handleNavigateRoute('demo')}
           canOneClickInstall={canOneClickInstall}
           isInstalled={isInstalled}
           onInstallClick={handleInstallClick}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
         {installModal}
       </>
@@ -607,11 +610,14 @@ export function App() {
       <>
         <ProfileOnboarding
           mode={mode}
+          route={route}
           onLogin={handleLogin}
           onNavigateRoute={handleNavigateRoute}
           canOneClickInstall={canOneClickInstall}
           isInstalled={isInstalled}
           onInstallClick={handleInstallClick}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
         {installModal}
       </>
@@ -660,25 +666,41 @@ export function App() {
     <div className="app-frame">
       {/* Desktop App Sidebar */}
       <aside className="app-sidebar" aria-label="Study Maxer navigation">
-        <div className="sidebar-brand">
-          <img src="/logo.svg" alt="Study Maxer logo" width={38} height={38} />
-          <div>
-            <h1 className="brand-title">Study Maxer</h1>
-            <div className="brand-sub">
-              <span>{route === 'demo' ? '/demo Mode' : mode === 'sample' ? '/sample Demo' : 'Planner'}</span>
-              {!isOnline && (
-                <span className="pill-tag pill-tag--amber mono">
-                  <WifiOff size={10} />
-                  Offline
+        <div className="sidebar-brand" style={{ justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+            <img src="/logo.svg" alt="Study Maxer logo" width={34} height={34} />
+            <div>
+              <h1 className="brand-title" style={{ fontSize: '1.05rem' }}>
+                Study Maxer
+              </h1>
+              <div className="brand-sub">
+                <span>
+                  {route === 'demo' ? '/demo' : mode === 'sample' ? '/sample' : 'Planner'}
                 </span>
-              )}
+                {!isOnline && (
+                  <span className="pill-tag pill-tag--amber mono">
+                    <WifiOff size={10} />
+                    Offline
+                  </span>
+                )}
+              </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            className="btn btn-icon btn-sm"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          >
+            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
         </div>
 
         <div className="sidebar-profile">
           <div className="pill-tag mono" style={{ width: '100%', justifyContent: 'space-between' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               <User size={12} />
               {plannerState.profile.name} · {plannerState.profile.className}
             </span>
@@ -787,8 +809,15 @@ export function App() {
           </div>
 
           <div className="sidebar-version mono" data-testid="app-version-meta">
-            <span>{buildInfo.version}</span>
-            <span>Deployed {buildInfo.deployedLabel}</span>
+            <span>{buildInfo.version} · {buildInfo.deployedLabel}</span>
+            <a
+              href="https://nowaradhya.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="credit-link"
+            >
+              Aradhya
+            </a>
           </div>
         </div>
       </aside>
@@ -796,40 +825,60 @@ export function App() {
       {/* Mobile Top Header */}
       <header className="topbar mobile-topbar">
         <div className="topbar-inner">
-          <div className="brand">
-            <img src="/logo.svg" alt="Study Maxer logo" width={34} height={34} />
-            <div>
-              <span className="brand-title" style={{ display: 'block', fontSize: '1.02rem' }}>
+          <div className="brand" style={{ minWidth: 0 }}>
+            <img src="/logo.svg" alt="Study Maxer logo" width={32} height={32} />
+            <div style={{ minWidth: 0 }}>
+              <span className="brand-title" style={{ display: 'block', fontSize: '0.98rem' }}>
                 Study Maxer
               </span>
-              <div className="brand-sub">
+              <div className="brand-sub" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 <span>
                   {plannerState.profile.name} · {plannerState.profile.className}
                 </span>
-                <span className="mono">{buildInfo.version}</span>
               </div>
             </div>
           </div>
 
-          <div className="topbar-actions">
+          <div className="topbar-actions" style={{ flexWrap: 'nowrap' }}>
+            <button
+              type="button"
+              className="btn btn-icon btn-sm"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              title="Toggle Dark / Light mode"
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
             {!isInstalled && (
-              <button type="button" className="btn btn-accent btn-sm" onClick={handleInstallClick}>
-                <Download size={12} />
-                Install
+              <button
+                type="button"
+                className="btn btn-accent btn-icon btn-sm"
+                onClick={handleInstallClick}
+                aria-label="Install app"
+                title="Install Study Maxer"
+              >
+                <Download size={14} />
               </button>
             )}
             {mode === 'sample' && (
-              <button type="button" className="btn btn-sm" onClick={handleResetSampleFlow}>
-                <RotateCcw size={12} />
+              <button
+                type="button"
+                className="btn btn-icon btn-sm"
+                onClick={handleResetSampleFlow}
+                aria-label="Reset sample demo"
+                title="Reset demo"
+              >
+                <RotateCcw size={14} />
               </button>
             )}
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-icon btn-sm"
               onClick={handleLogout}
               aria-label="Switch profile"
+              title="Switch profile"
             >
-              <LogOut size={12} />
+              <LogOut size={14} />
             </button>
           </div>
         </div>
@@ -844,7 +893,7 @@ export function App() {
                 ? 'Demo Mode (/demo)'
                 : mode === 'sample'
                   ? 'Sample Mode (/sample)'
-                  : 'Study Maxer Workspace'}{' '}
+                  : 'Study Maxer'}{' '}
               · {buildInfo.version} · Deployed {buildInfo.deployedLabel}
             </p>
             <h2 className="canvas-title">
@@ -859,7 +908,7 @@ export function App() {
               onClick={() => handleSelectView('log')}
             >
               <PlusCircle size={14} />
-              Quick Log
+              Log
             </button>
           )}
         </div>
@@ -867,18 +916,18 @@ export function App() {
         {mode === 'sample' && hasSampleData && (
           <div className="demo-banner" role="status">
             <div className="demo-banner-text">
-              <Sparkles size={16} />
+              <Sparkles size={15} />
               <span>
                 <strong>{route === 'demo' ? 'Demo Mode (/demo)' : 'Sample Mode (/sample)'}:</strong>{' '}
-                Fictional demo sessions &amp; syllabus loaded.
+                Fictional demo data loaded.
               </span>
             </div>
             <div className="demo-banner-actions">
               <button type="button" className="btn btn-sm" onClick={handleLoadSampleSessions}>
-                Reload Sample
+                Reload
               </button>
               <button type="button" className="btn btn-sm" onClick={handleClearAll}>
-                Clear Data
+                Clear
               </button>
             </div>
           </div>
@@ -918,7 +967,7 @@ export function App() {
               <section className="card" aria-label="Recent logged sessions">
                 <div className="card-header">
                   <div>
-                    <p className="card-eyebrow">Latest Activity</p>
+                    <p className="card-eyebrow">Latest</p>
                     <h3 className="card-title">Recent Sessions</h3>
                   </div>
                   <button
@@ -926,12 +975,12 @@ export function App() {
                     className="btn btn-sm"
                     onClick={() => handleSelectView('history')}
                   >
-                    View All ({plannerState.logs.length})
+                    All ({plannerState.logs.length})
                   </button>
                 </div>
                 {sortedLogs.length === 0 ? (
                   <p className="metric-sub" style={{ margin: 0, fontSize: '0.84rem' }}>
-                    No sessions logged yet. Add your first study sprint on the left!
+                    No sessions yet.
                   </p>
                 ) : (
                   <div className="history-list">
@@ -939,7 +988,7 @@ export function App() {
                       <div
                         key={log.id}
                         className="history-item"
-                        style={{ padding: '0.6rem 0.75rem' }}
+                        style={{ padding: '0.58rem 0.72rem' }}
                       >
                         <div className="history-item-main">
                           <div>
@@ -986,6 +1035,24 @@ export function App() {
             onDeleteSession={handleDeleteSession}
           />
         )}
+
+        {/* Mobile subtle attribution + version bar */}
+        <footer className="mobile-footer-meta mono">
+          <span>
+            {buildInfo.version} · Deployed {buildInfo.deployedLabel}
+          </span>
+          <span>
+            by{' '}
+            <a
+              href="https://nowaradhya.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="credit-link"
+            >
+              Aradhya
+            </a>
+          </span>
+        </footer>
       </main>
 
       {/* Mobile-first 4-Tab App Bottom Navigation */}

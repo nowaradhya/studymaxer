@@ -29,7 +29,7 @@ export function SubjectChart({ subjectStats }: SubjectChartProps) {
       <div className="card-header">
         <div>
           <p className="card-eyebrow">Distribution</p>
-          <h2 className="card-title">Study Time per Subject</h2>
+          <h2 className="card-title">By Subject</h2>
         </div>
 
         <div className="segmented" role="group" aria-label="Chart time range">
@@ -38,14 +38,14 @@ export function SubjectChart({ subjectStats }: SubjectChartProps) {
             className={`segmented-btn ${scope === 'all' ? 'is-active' : ''}`}
             onClick={() => setScope('all')}
           >
-            All Time
+            All
           </button>
           <button
             type="button"
             className={`segmented-btn ${scope === '7d' ? 'is-active' : ''}`}
             onClick={() => setScope('7d')}
           >
-            Last 7 Days
+            7d
           </button>
         </div>
       </div>

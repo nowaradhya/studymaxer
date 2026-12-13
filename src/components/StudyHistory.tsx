@@ -91,7 +91,7 @@ export function StudyHistory({
     <section id="history" className="card" aria-label="Saved study session history">
       <div className="card-header">
         <div>
-          <p className="card-eyebrow">Saved Records · Newest First</p>
+          <p className="card-eyebrow">Newest First</p>
           <h2 className="card-title">Study History</h2>
         </div>
         <span className="pill-tag mono">

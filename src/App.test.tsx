@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import App from './App';
+import { THEME_STORAGE_KEY } from './hooks/useTheme';
 import { MAIN_STORAGE_KEY, SAMPLE_STORAGE_KEY } from './utils/storage';
 
 function signInWithNameAndClass(name = 'Aarav', className = 'Class 10') {
@@ -16,23 +17,44 @@ function openView(name: RegExp) {
   fireEvent.click(tabs[0]);
 }
 
-describe('Study Maxer App Integration (/, /app, /sample, Multi-View, F1–F6)', () => {
+describe('Study Maxer App Integration (/, /app, /demo, /sample, Theme, F1–F6)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState({}, '', '/');
+    document.documentElement.setAttribute('data-theme', 'dark');
   });
 
-  it('renders the Landing Page at / with version/last deployed metadata and navigates to /app', () => {
+  it('defaults to dark theme, toggles cleanly to light, and persists theme preference', () => {
     render(<App />);
 
-    expect(
-      screen.getByRole('heading', { name: /Track focus\. Spot weak topics/i }),
-    ).toBeInTheDocument();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    const toggleBtn = screen.getByRole('button', { name: /Switch to light theme/i });
+    fireEvent.click(toggleBtn);
+
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+  });
+
+  it('renders minimalist Landing Page with version, Aradhya credit, Launch App (/app), and Try Demo (/demo)', () => {
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: /Plan sharper\./i })).toBeInTheDocument();
     expect(screen.getByTestId('build-version-badge')).toHaveTextContent(/v\d+\.\d+\.\d+/);
 
-    fireEvent.click(screen.getByRole('button', { name: /Open Study Maxer \(\/app\)/i }));
+    const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
+    expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
+
+    // Launch App navigates to /app
+    fireEvent.click(screen.getAllByRole('button', { name: /Launch App/i })[1]);
     expect(window.location.pathname).toBe('/app');
     expect(screen.getByLabelText(/Your Name/i)).toBeInTheDocument();
+  });
+
+  it('navigates from Landing Page Try Demo button directly to /demo', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /Try Demo/i }));
+    expect(window.location.pathname).toBe('/demo');
+    expect(screen.getByText('/demo')).toBeInTheDocument();
   });
 
   it('starts on Main App (/app) with Name & Class onboarding and opens clean multi-view shell', () => {
@@ -45,14 +67,12 @@ describe('Study Maxer App Integration (/, /app, /sample, Multi-View, F1–F6)', 
 
     signInWithNameAndClass('Sam', 'Class 12');
     expect(screen.getAllByText(/Sam · Class 12/i).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('app-version-meta')).toHaveTextContent(/Deployed/i);
+    expect(screen.getByTestId('app-version-meta')).toHaveTextContent(/v\d+\.\d+\.\d+/);
     expect(screen.queryByRole('button', { name: /Sample Mode/i })).not.toBeInTheDocument();
 
-    // Switch to History view and confirm empty state
     openView(/History/i);
     expect(screen.getByText(/Your study log is empty/i)).toBeInTheDocument();
 
-    // Persists profile and empty state across refresh
     unmount();
     render(<App />);
     expect(screen.getAllByText(/Sam · Class 12/i).length).toBeGreaterThan(0);
@@ -63,7 +83,7 @@ describe('Study Maxer App Integration (/, /app, /sample, Multi-View, F1–F6)', 
     window.history.replaceState({}, '', '/sample');
     render(<App />);
 
-    expect(screen.getByText(/\/sample Demo/i)).toBeInTheDocument();
+    expect(screen.getByText('/sample')).toBeInTheDocument();
     signInWithNameAndClass('Demo Learner', 'Class 10');
 
     expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent('5h');
@@ -110,13 +130,11 @@ describe('Study Maxer App Integration (/, /app, /sample, Multi-View, F1–F6)', 
     render(<App />);
     signInWithNameAndClass();
 
-    // Update weekly goal from 10h to 20h -> 5h / 20h = 25%
     fireEvent.click(screen.getByRole('button', { name: /Edit weekly study hours goal/i }));
     fireEvent.change(screen.getByLabelText(/Weekly target/i), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
     expect(screen.getByTestId('weekly-progress-percent')).toHaveTextContent('25%');
 
-    // Switch to History view
     openView(/History/i);
     const historyList = screen.getByTestId('history-list');
     const editButtons = within(historyList).getAllByRole('button', { name: /^Edit /i });
@@ -128,7 +146,6 @@ describe('Study Maxer App Integration (/, /app, /sample, Multi-View, F1–F6)', 
     openView(/Overview/i);
     expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent('6h');
 
-    // Back to History: Filter, Clear, Delete + Undo
     openView(/History/i);
     fireEvent.change(screen.getByLabelText(/^Subject$/i, { selector: 'select' }), {
       target: { value: 'Maths' },
@@ -148,24 +165,15 @@ describe('Study Maxer App Integration (/, /app, /sample, Multi-View, F1–F6)', 
     expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(6);
   });
 
-  it('supports /demo route with Name & Class onboarding and sample demo mode', () => {
+  it('supports /demo route and tracks syllabus readiness, burn rate, and streaks across views', () => {
     window.history.replaceState({}, '', '/demo');
     render(<App />);
 
     signInWithNameAndClass('Demo User', 'Class 11');
     expect(screen.getAllByText(/Demo Mode \(\/demo\)/i).length).toBeGreaterThan(0);
-    expect(window.location.pathname).toBe('/demo');
-    expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent('5h');
-  });
-
-  it('tracks syllabus readiness, target-date burn rate, and study streaks across views', () => {
-    window.history.replaceState({}, '', '/sample');
-    render(<App />);
-    signInWithNameAndClass();
-
     expect(screen.getByTestId('current-streak-value')).toHaveTextContent('4d');
     expect(screen.getByTestId('best-streak-value')).toHaveTextContent('4d');
-    expect(screen.getByTestId('burn-rate-pace')).toHaveTextContent(/h\/day/);
+    expect(screen.getByTestId('burn-rate-pace')).toHaveTextContent(/h\/d/);
 
     openView(/Syllabus/i);
     expect(screen.getByTestId('high-priority-revision-box')).toBeInTheDocument();

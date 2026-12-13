@@ -113,8 +113,8 @@ export function DashboardOverview({
         <article className="card">
           <div className="card-header">
             <div>
-              <p className="card-eyebrow">Rolling Last 7 Days</p>
-              <h2 className="card-title">Weekly Sprint Pace</h2>
+              <p className="card-eyebrow">Last 7 Days</p>
+              <h2 className="card-title">Weekly Goal</h2>
             </div>
             {!isEditingGoal && (
               <button
@@ -123,8 +123,8 @@ export function DashboardOverview({
                 onClick={startEditGoal}
                 aria-label="Edit weekly study hours goal"
               >
-                <Pencil size={13} />
-                Edit Goal
+                <Pencil size={12} />
+                Goal
               </button>
             )}
           </div>
@@ -134,22 +134,21 @@ export function DashboardOverview({
               {formatDuration(weeklyProgress.totalMinutesLast7Days)}
             </span>
             <span className="metric-sub mono">
-              ({weeklyProgress.totalHoursLast7Days.toFixed(1)}h across{' '}
               {weeklyProgress.sessionsLast7Days}{' '}
-              {weeklyProgress.sessionsLast7Days === 1 ? 'session' : 'sessions'})
+              {weeklyProgress.sessionsLast7Days === 1 ? 'session' : 'sessions'}
             </span>
           </div>
 
           <div className="progress-wrap">
             <div className="progress-meta">
               <span className="mono">
-                {weeklyProgress.totalHoursLast7Days.toFixed(1)}h / {weeklyProgress.goalHours}h goal
+                {weeklyProgress.totalHoursLast7Days.toFixed(1)}h / {weeklyProgress.goalHours}h
               </span>
               <span
                 className={`pill-tag mono ${isGoalMet ? 'pill-tag--lime' : 'pill-tag--cobalt'}`}
                 data-testid="weekly-progress-percent"
               >
-                <Target size={12} />
+                <Target size={11} />
                 {weeklyProgress.percentComplete}%
               </span>
             </div>
@@ -166,17 +165,17 @@ export function DashboardOverview({
                 style={{ width: `${weeklyProgress.clampedPercent}%` }}
               />
             </div>
-            <p className="metric-sub" style={{ margin: '0.45rem 0 0', fontSize: '0.78rem' }}>
+            <p className="metric-sub" style={{ margin: '0.4rem 0 0', fontSize: '0.76rem' }}>
               {isGoalMet
-                ? 'Target achieved for this 7-day rolling window!'
-                : `${formatHoursLabel(weeklyProgress.remainingHours)} remaining (${weeklyProgress.windowStartISO} to ${weeklyProgress.windowEndISO})`}
+                ? 'Goal hit for the 7-day window'
+                : `${formatHoursLabel(weeklyProgress.remainingHours)} left`}
             </p>
           </div>
 
           {isEditingGoal && (
             <form className="goal-editor" onSubmit={handleSaveGoal} noValidate>
               <label htmlFor="weekly-goal-input" className="field-label">
-                Weekly target (hours / 7 days)
+                Weekly target (hours)
               </label>
               <div className="goal-editor-row">
                 <input
@@ -219,12 +218,12 @@ export function DashboardOverview({
         <article className="card">
           <div className="card-header">
             <div>
-              <p className="card-eyebrow">Confidence Check</p>
+              <p className="card-eyebrow">Lowest Confidence</p>
               <h2 className="card-title">Weakest Subject</h2>
             </div>
             <span className="pill-tag pill-tag--coral">
-              <Flame size={12} />
-              Needs Focus
+              <Flame size={11} />
+              Focus
             </span>
           </div>
 
@@ -245,10 +244,8 @@ export function DashboardOverview({
                   {weakestSubject.sessionCount === 1 ? 'session' : 'sessions'}
                 </span>
               </div>
-              <p className="metric-sub" style={{ margin: 0, fontSize: '0.82rem' }}>
-                Total logged:{' '}
-                <strong className="mono">{formatDuration(weakestSubject.totalMinutes)}</strong>
-                {' · '}Last studied <span className="mono">{weakestSubject.latestDate}</span>
+              <p className="metric-sub mono" style={{ margin: 0, fontSize: '0.76rem' }}>
+                {formatDuration(weakestSubject.totalMinutes)} total · {weakestSubject.latestDate}
               </p>
               <div>
                 <button
@@ -257,19 +254,14 @@ export function DashboardOverview({
                   onClick={() => onQuickLogSubject(weakestSubject.subject)}
                 >
                   <Zap size={13} />
-                  Log {weakestSubject.subject} sprint
+                  Revise {weakestSubject.subject}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="empty-state" style={{ padding: '1.1rem' }}>
-              <p style={{ margin: 0, fontSize: '0.86rem', fontWeight: 600 }}>
-                No sessions recorded yet
-              </p>
-              <p className="metric-sub" style={{ margin: 0, fontSize: '0.78rem' }}>
-                Log a study session to identify which subject needs reinforcement.
-              </p>
-            </div>
+            <p className="metric-sub" style={{ margin: 0, fontSize: '0.84rem' }}>
+              Log a session to detect your lowest-confidence subject.
+            </p>
           )}
         </article>
 
@@ -277,19 +269,19 @@ export function DashboardOverview({
         <article className="card" aria-live="polite">
           <div className="card-header">
             <div>
-              <p className="card-eyebrow">Dynamic Signals</p>
+              <p className="card-eyebrow">Live Signals</p>
               <h2 className="card-title">Smart Alerts</h2>
             </div>
-            <span className="pill-tag mono">{alerts.length} active</span>
+            <span className="pill-tag mono">{alerts.length}</span>
           </div>
 
           <div className="alerts-list" data-testid="smart-alerts-list">
             {alerts.map((alert) => (
               <div key={alert.id} className={`alert-item alert-item--${alert.severity}`}>
                 <span className="alert-icon" aria-hidden="true">
-                  {alert.severity === 'warning' && <AlertTriangle size={16} />}
-                  {alert.severity === 'info' && <Info size={16} />}
-                  {alert.severity === 'success' && <CheckCircle2 size={16} />}
+                  {alert.severity === 'warning' && <AlertTriangle size={15} />}
+                  {alert.severity === 'info' && <Info size={15} />}
+                  {alert.severity === 'success' && <CheckCircle2 size={15} />}
                 </span>
                 <div>
                   <div className="alert-title">{alert.title}</div>
@@ -307,10 +299,10 @@ export function DashboardOverview({
         <article className="card" aria-label="Target-date burn rate planner">
           <div className="card-header">
             <div>
-              <p className="card-eyebrow">Milestone Pacing</p>
-              <h2 className="card-title">Target-Date Burn Rate</h2>
+              <p className="card-eyebrow">Milestone Pace</p>
+              <h2 className="card-title">Daily Burn Rate</h2>
             </div>
-            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
               {burnRate.isConfigured && !isEditingTarget && (
                 <button
                   type="button"
@@ -319,7 +311,7 @@ export function DashboardOverview({
                   aria-label="Clear target milestone"
                   title="Remove target date milestone"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={12} />
                 </button>
               )}
               {!isEditingTarget && (
@@ -329,8 +321,8 @@ export function DashboardOverview({
                   onClick={startEditTarget}
                   aria-label="Edit target date milestone"
                 >
-                  <CalendarClock size={13} />
-                  {burnRate.isConfigured ? 'Edit Target' : 'Set Target'}
+                  <CalendarClock size={12} />
+                  {burnRate.isConfigured ? 'Edit' : 'Set Target'}
                 </button>
               )}
             </div>
@@ -341,10 +333,10 @@ export function DashboardOverview({
               <div className="metric-hero">
                 <span className="metric-value mono" data-testid="burn-rate-pace">
                   {burnRate.status === 'completed'
-                    ? 'Done!'
+                    ? 'Done'
                     : burnRate.status === 'past_due'
                       ? 'Past Due'
-                      : `${(burnRate.requiredHoursPerDay ?? 0).toFixed(1)}h/day`}
+                      : `${(burnRate.requiredHoursPerDay ?? 0).toFixed(1)}h/d`}
                 </span>
                 {burnRate.requiredMinutesPerDay !== null && burnRate.status !== 'completed' && (
                   <span className="pill-tag pill-tag--cobalt mono">
@@ -352,31 +344,27 @@ export function DashboardOverview({
                   </span>
                 )}
                 {burnRate.status === 'completed' && (
-                  <span className="pill-tag pill-tag--lime mono">Milestone Hit</span>
+                  <span className="pill-tag pill-tag--lime mono">Hit</span>
                 )}
               </div>
 
-              <div className="weakest-stats-row" style={{ marginTop: '0.55rem' }}>
-                <span className="pill-tag mono">Target: {burnRate.targetDate}</span>
+              <div className="weakest-stats-row" style={{ marginTop: '0.5rem' }}>
+                <span className="pill-tag mono">{burnRate.targetDate}</span>
                 <span className="pill-tag mono">
                   {burnRate.completedHours.toFixed(1)}h / {burnRate.targetTotalHours}h
                 </span>
                 {burnRate.daysRemaining >= 0 && (
                   <span className="pill-tag mono">
                     {burnRate.daysRemaining === 0
-                      ? 'Due today'
+                      ? 'Today'
                       : `${burnRate.daysRemaining}d left`}
                   </span>
                 )}
               </div>
-
-              <p className="metric-sub" style={{ margin: '0.5rem 0 0', fontSize: '0.82rem' }}>
-                {burnRate.summaryMessage}
-              </p>
             </div>
           ) : (
-            <p className="metric-sub" style={{ margin: 0, fontSize: '0.85rem' }}>
-              {burnRate.summaryMessage}
+            <p className="metric-sub" style={{ margin: 0, fontSize: '0.84rem' }}>
+              Set a target date and total hours to compute required daily pace.
             </p>
           )}
 
@@ -406,7 +394,7 @@ export function DashboardOverview({
 
                 <div className="field">
                   <label htmlFor="target-goal-hours" className="field-label">
-                    Total Hours Goal
+                    Total Hours
                   </label>
                   <input
                     id="target-goal-hours"
@@ -441,7 +429,7 @@ export function DashboardOverview({
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary btn-sm">
-                  Save Milestone
+                  Save
                 </button>
               </div>
             </form>
@@ -452,7 +440,7 @@ export function DashboardOverview({
         <article className="card" aria-label="Study streak tracker">
           <div className="card-header">
             <div>
-              <p className="card-eyebrow">Consistency Engine</p>
+              <p className="card-eyebrow">Consistency</p>
               <h2 className="card-title">Study Streak</h2>
             </div>
             <span
@@ -464,11 +452,11 @@ export function DashboardOverview({
                     : ''
               }`}
             >
-              <Flame size={12} />
+              <Flame size={11} />
               {streaks.studiedToday
-                ? 'Active Today'
+                ? 'Active'
                 : streaks.streakAtRisk
-                  ? 'Log Today'
+                  ? 'At Risk'
                   : 'Ready'}
             </span>
           </div>
@@ -478,8 +466,8 @@ export function DashboardOverview({
               <span className="metric-value mono" data-testid="current-streak-value">
                 {streaks.currentStreak}d
               </span>
-              <span className="metric-sub" style={{ fontSize: '0.78rem' }}>
-                Current Streak
+              <span className="metric-sub" style={{ fontSize: '0.76rem' }}>
+                Current
               </span>
             </div>
 
@@ -489,9 +477,9 @@ export function DashboardOverview({
               <span className="metric-value mono" data-testid="best-streak-value">
                 {streaks.bestStreak}d
               </span>
-              <span className="metric-sub" style={{ fontSize: '0.78rem' }}>
-                <Award size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
-                Best Streak
+              <span className="metric-sub" style={{ fontSize: '0.76rem' }}>
+                <Award size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                Best
               </span>
             </div>
 
@@ -503,17 +491,17 @@ export function DashboardOverview({
               className="streak-stat streak-link"
               style={{ textAlign: 'left' }}
             >
-              <span className="metric-value mono" style={{ fontSize: '1.55rem' }}>
+              <span className="metric-value mono" style={{ fontSize: '1.45rem' }}>
                 {syllabusReadinessPercent}%
               </span>
-              <span className="metric-sub" style={{ fontSize: '0.78rem' }}>
-                <BookOpenCheck size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+              <span className="metric-sub" style={{ fontSize: '0.74rem' }}>
+                <BookOpenCheck size={11} style={{ verticalAlign: '-1px', marginRight: 3 }} />
                 Syllabus ({syllabusTotalTopics})
               </span>
             </button>
           </div>
 
-          <p className="metric-sub" style={{ margin: '0.55rem 0 0', fontSize: '0.82rem' }}>
+          <p className="metric-sub" style={{ margin: '0.45rem 0 0', fontSize: '0.76rem' }}>
             {streaks.explanation}
           </p>
         </article>

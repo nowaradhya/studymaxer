@@ -1,27 +1,34 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Download, Sparkles, WifiOff } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Download, Moon, Sparkles, Sun } from 'lucide-react';
+import type { ThemeMode } from '../hooks/useTheme';
 import type { AppMode, AppRoute, StudentProfile } from '../types/study';
 import { getBuildMetadata } from '../utils/buildInfo';
 import { validateProfileInput } from '../utils/validation';
 
 interface ProfileOnboardingProps {
   mode: AppMode;
+  route: AppRoute;
   onLogin: (profile: StudentProfile) => void;
   onNavigateRoute: (route: AppRoute) => void;
   canOneClickInstall: boolean;
   isInstalled: boolean;
   onInstallClick: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
 }
 
-const CLASS_PRESETS = ['Class 9', 'Class 10', 'Class 11', 'Class 12', 'College / Uni'];
+const CLASS_PRESETS = ['Class 9', 'Class 10', 'Class 11', 'Class 12', 'College'];
 
 export function ProfileOnboarding({
   mode,
+  route,
   onLogin,
   onNavigateRoute,
   canOneClickInstall,
   isInstalled,
   onInstallClick,
+  theme,
+  onToggleTheme,
 }: ProfileOnboardingProps) {
   const [name, setName] = useState('');
   const [className, setClassName] = useState('');
@@ -49,48 +56,54 @@ export function ProfileOnboarding({
   return (
     <main className="onboarding-wrap">
       <div className="onboarding-card card">
-        <div className="onboarding-head">
-          <img
-            src="/logo.svg"
-            alt="Study Maxer logo"
-            className="onboarding-logo"
-            width={56}
-            height={56}
-          />
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              <h1 className="brand-title" style={{ fontSize: '1.45rem' }}>
-                Study Maxer
-              </h1>
-              {isSample ? (
-                <span className="pill-tag pill-tag--lime mono">
-                  <Sparkles size={12} />
-                  /sample Demo
-                </span>
-              ) : (
-                <span className="pill-tag pill-tag--cobalt mono">
-                  <WifiOff size={12} />
-                  100% Offline
-                </span>
-              )}
+        <div className="onboarding-head" style={{ justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0 }}>
+            <img
+              src="/logo.svg"
+              alt="Study Maxer logo"
+              className="onboarding-logo"
+              width={48}
+              height={48}
+            />
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                <h1 className="brand-title" style={{ fontSize: '1.3rem' }}>
+                  Study Maxer
+                </h1>
+                {isSample && (
+                  <span className="pill-tag pill-tag--lime mono">
+                    <Sparkles size={11} />
+                    {route === 'demo' ? '/demo' : '/sample'}
+                  </span>
+                )}
+              </div>
+              <p className="metric-sub" style={{ margin: '0.15rem 0 0', fontSize: '0.82rem' }}>
+                {isSample
+                  ? 'Enter Name & Class to explore pre-loaded demo data.'
+                  : 'Enter your Name & Class. Saved locally—no password.'}
+              </p>
             </div>
-            <p className="metric-sub" style={{ margin: '0.2rem 0 0' }}>
-              Smart Study Planner — no password, no account, saved locally on your device.
-            </p>
           </div>
+
+          <button
+            type="button"
+            className="btn btn-icon btn-sm"
+            onClick={onToggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          >
+            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
         </div>
 
         {isSample && (
-          <div className="demo-banner" style={{ marginBottom: '1rem' }}>
+          <div className="demo-banner" style={{ marginBottom: '0.9rem' }}>
             <div className="demo-banner-text">
-              <Sparkles size={16} />
-              <span>
-                <strong>Sample Walkthrough:</strong> Enter any Name &amp; Class below to open the
-                planner pre-loaded with fictional demo study sessions.
-              </span>
+              <Sparkles size={15} />
+              <span>Demo mode pre-seeded with fictional sessions &amp; syllabus.</span>
             </div>
             <button type="button" className="btn btn-sm" onClick={handleQuickDemoFill}>
-              Auto-fill Demo
+              Auto-fill
             </button>
           </div>
         )}
@@ -103,7 +116,7 @@ export function ProfileOnboarding({
             <input
               id="profile-name"
               type="text"
-              placeholder="e.g. Aarav or Sam"
+              placeholder="e.g. Sam"
               className={`input ${errors.name ? 'input--error' : ''}`}
               value={name}
               onChange={(e) => {
@@ -143,7 +156,7 @@ export function ProfileOnboarding({
             <input
               id="profile-class"
               type="text"
-              placeholder="e.g. Class 10, B.Sc, Grade 11..."
+              placeholder="e.g. Class 10"
               className={`input ${errors.className ? 'input--error' : ''}`}
               value={className}
               onChange={(e) => {
@@ -158,7 +171,7 @@ export function ProfileOnboarding({
             )}
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+          <button type="submit" className="btn btn-launch" style={{ width: '100%' }}>
             {isSample ? 'Enter Sample Planner' : 'Start Study Maxer'}
             <ArrowRight size={16} />
           </button>
@@ -186,9 +199,17 @@ export function ProfileOnboarding({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
             <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-              {buildInfo.version} · {buildInfo.deployedLabel}
+              {buildInfo.version} ·{' '}
+              <a
+                href="https://nowaradhya.vercel.app"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="credit-link"
+              >
+                Aradhya
+              </a>
             </span>
             {!isInstalled && (
               <button
@@ -197,12 +218,12 @@ export function ProfileOnboarding({
                 onClick={onInstallClick}
                 title={
                   canOneClickInstall
-                    ? 'Install Study Maxer on your device in one click'
-                    : 'How to install Study Maxer offline on your device'
+                    ? 'Install Study Maxer on your device'
+                    : 'Offline install guide'
                 }
               >
                 <Download size={13} />
-                Install App
+                Install
               </button>
             )}
           </div>
