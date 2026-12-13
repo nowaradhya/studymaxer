@@ -148,6 +148,16 @@ describe('Study Maxer App Integration (/, /app, /sample, Multi-View, F1–F6)', 
     expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(6);
   });
 
+  it('supports /demo route with Name & Class onboarding and sample demo mode', () => {
+    window.history.replaceState({}, '', '/demo');
+    render(<App />);
+
+    signInWithNameAndClass('Demo User', 'Class 11');
+    expect(screen.getAllByText(/Demo Mode \(\/demo\)/i).length).toBeGreaterThan(0);
+    expect(window.location.pathname).toBe('/demo');
+    expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent('5h');
+  });
+
   it('tracks syllabus readiness, target-date burn rate, and study streaks across views', () => {
     window.history.replaceState({}, '', '/sample');
     render(<App />);

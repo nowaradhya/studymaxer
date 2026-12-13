@@ -382,7 +382,7 @@ export function DashboardOverview({
 
           {isEditingTarget && (
             <form className="goal-editor" onSubmit={handleSaveTarget} noValidate>
-              <div className="edit-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <div className="target-edit-grid">
                 <div className="field">
                   <label htmlFor="target-goal-date" className="field-label">
                     Target Date

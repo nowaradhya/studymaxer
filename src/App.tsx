@@ -73,16 +73,18 @@ interface ToastState {
 function getRouteFromLocation(): AppRoute {
   if (typeof window === 'undefined') return 'landing';
   const path = window.location.pathname;
+  if (path.startsWith('/demo')) return 'demo';
   if (path.startsWith('/sample')) return 'sample';
   if (path.startsWith('/app')) return 'app';
   return 'landing';
 }
 
 function routeToMode(route: AppRoute): AppMode {
-  return route === 'sample' ? 'sample' : 'main';
+  return route === 'sample' || route === 'demo' ? 'sample' : 'main';
 }
 
 function routeToPath(route: AppRoute): string {
+  if (route === 'demo') return '/demo';
   if (route === 'sample') return '/sample';
   if (route === 'app') return '/app';
   return '/';
@@ -663,7 +665,7 @@ export function App() {
           <div>
             <h1 className="brand-title">Study Maxer</h1>
             <div className="brand-sub">
-              <span>{mode === 'sample' ? '/sample Demo' : 'Planner'}</span>
+              <span>{route === 'demo' ? '/demo Mode' : mode === 'sample' ? '/sample Demo' : 'Planner'}</span>
               {!isOnline && (
                 <span className="pill-tag pill-tag--amber mono">
                   <WifiOff size={10} />
@@ -838,8 +840,12 @@ export function App() {
         <div className="canvas-header">
           <div>
             <p className="card-eyebrow">
-              {mode === 'sample' ? 'Sample Mode (/sample)' : 'Study Maxer Workspace'} ·{' '}
-              {buildInfo.version} · Deployed {buildInfo.deployedLabel}
+              {route === 'demo'
+                ? 'Demo Mode (/demo)'
+                : mode === 'sample'
+                  ? 'Sample Mode (/sample)'
+                  : 'Study Maxer Workspace'}{' '}
+              · {buildInfo.version} · Deployed {buildInfo.deployedLabel}
             </p>
             <h2 className="canvas-title">
               {navItems.find((n) => n.id === activeView)?.label}
@@ -863,7 +869,8 @@ export function App() {
             <div className="demo-banner-text">
               <Sparkles size={16} />
               <span>
-                <strong>Sample Mode (/sample):</strong> Fictional demo sessions &amp; syllabus loaded.
+                <strong>{route === 'demo' ? 'Demo Mode (/demo)' : 'Sample Mode (/sample)'}:</strong>{' '}
+                Fictional demo sessions &amp; syllabus loaded.
               </span>
             </div>
             <div className="demo-banner-actions">

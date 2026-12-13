@@ -1,6 +1,6 @@
 export type ConfidenceLevel = 1 | 2 | 3 | 4 | 5;
 export type AppMode = 'main' | 'sample';
-export type AppRoute = 'landing' | 'app' | 'sample';
+export type AppRoute = 'landing' | 'app' | 'sample' | 'demo';
 export type AppView = 'overview' | 'log' | 'syllabus' | 'history';
 
 export type SyllabusStatus =
