@@ -42,16 +42,22 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 
-  it('renders minimalist Landing Page with features, version, Aradhya credit, Launch App, and Try Demo', () => {
+  it('renders scrollable Landing Page with rotating hero typography, no header version, footer version, and Aradhya credit', () => {
     render(<App />);
+
+    // Header must NOT contain the app version
+    const header = screen.getByRole('banner');
+    expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
+
+    // Footer holds version + last deployed + Aradhya credit
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent(/v\d+\.\d+\.\d+/);
+    const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
+    expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
 
     expect(screen.getByRole('heading', { name: /Study\s*Sharper\./i })).toBeInTheDocument();
     expect(screen.getByText(/Class & Exam Presets/i)).toBeInTheDocument();
-    expect(screen.getByText(/Syllabus Readiness/i)).toBeInTheDocument();
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent(/v\d+\.\d+\.\d+/);
-
-    const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
-    expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
+    expect(screen.getByText(/Confidence-Weighted Syllabus/i)).toBeInTheDocument();
+    expect(screen.getByText(/100% Offline & Local/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: /Launch App/i })[1]);
     expect(window.location.pathname).toBe('/app');
@@ -60,7 +66,7 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
 
   it('navigates from Landing Page Try Demo button directly to /demo', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /Try Demo/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Try Demo/i })[0]);
     expect(window.location.pathname).toBe('/demo');
     expect(screen.getByText('/demo')).toBeInTheDocument();
   });
