@@ -1,7 +1,11 @@
 import {
   ArrowRight,
+  BellRing,
+  BookOpenCheck,
+  CalendarClock,
   CheckCircle2,
   Download,
+  GraduationCap,
   Moon,
   Play,
   Sun,
@@ -21,6 +25,29 @@ interface LandingPageProps {
 
 const ACCENT_BARS = [30, 54, 38, 72, 48, 86, 108];
 
+const CORE_HIGHLIGHTS = [
+  {
+    icon: GraduationCap,
+    title: 'Class & Exam Presets',
+    text: 'Auto-loads Class 1–12 streams or JEE, NEET, UPSC, GATE—fully editable.',
+  },
+  {
+    icon: BookOpenCheck,
+    title: 'Syllabus Readiness',
+    text: 'Confidence-weighted topic tracking highlights high-priority chapters.',
+  },
+  {
+    icon: CalendarClock,
+    title: 'Burn Rate & Streaks',
+    text: 'Daily hours needed by your target date plus active study streaks.',
+  },
+  {
+    icon: BellRing,
+    title: 'Smart Alerts',
+    text: 'Instant inactivity nudges, weekly shortfalls, and 3D 7-day pulse.',
+  },
+] as const;
+
 export function LandingPage({
   onOpenApp,
   onOpenDemo,
@@ -37,7 +64,7 @@ export function LandingPage({
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
-            <img src="/logo.svg" alt="Study Maxer logo" width={34} height={34} />
+            <img src="/logo.svg" alt="Study Maxer logo" width={34} height={34} className="brand-logo-img" />
             <div className="brand-inline">
               <span className="brand-title">Study Maxer</span>
               <span className="pill-tag mono" data-testid="build-version-badge">
@@ -89,19 +116,22 @@ export function LandingPage({
       <main className="landing-minimal-main">
         <section className="landing-editorial-grid">
           <div className="landing-editorial-copy">
-            <span className="pill-tag pill-tag--lime mono">Offline · Zero Login</span>
+            <span className="pill-tag pill-tag--lime mono animate-rise">
+              <span className="pulse-dot" aria-hidden="true" />
+              Offline PWA · Zero Login
+            </span>
 
-            <h1 className="landing-editorial-headline">
+            <h1 className="landing-editorial-headline animate-rise delay-1">
               Study
               <br />
               <span className="hero-accent">Sharper.</span>
             </h1>
 
-            <p className="landing-editorial-sub">
+            <p className="landing-editorial-sub animate-rise delay-2">
               Track focus, spot weak topics, pace every deadline.
             </p>
 
-            <div className="landing-editorial-actions">
+            <div className="landing-editorial-actions animate-rise delay-3">
               <button type="button" className="btn btn-launch" onClick={onOpenApp}>
                 Launch App
                 <ArrowRight size={16} />
@@ -114,16 +144,19 @@ export function LandingPage({
             </div>
           </div>
 
-          <div className="landing-visual-anchor" aria-hidden="true">
+          <div className="landing-visual-anchor animate-rise delay-2" aria-hidden="true">
             <div className="iso3d-stage landing-visual-stage">
               {ACCENT_BARS.map((height, idx) => (
                 <div key={idx} className="iso3d-col">
                   <div className="iso3d-bar-slot" style={{ height: '124px' }}>
                     <div
-                      className={`iso3d-bar ${
+                      className={`iso3d-bar iso3d-bar--animated ${
                         idx === ACCENT_BARS.length - 1 ? 'iso3d-bar--today' : 'iso3d-bar--active'
                       }`}
-                      style={{ height: `${height}px` }}
+                      style={{
+                        height: `${height}px`,
+                        animationDelay: `${idx * 65}ms`,
+                      }}
                     >
                       <span className="iso3d-cap" />
                       <span className="iso3d-side" />
@@ -133,6 +166,22 @@ export function LandingPage({
               ))}
             </div>
           </div>
+        </section>
+
+        {/* Minimalist Feature Row */}
+        <section aria-label="Core features" className="landing-features-row animate-rise delay-3">
+          {CORE_HIGHLIGHTS.map((feat) => {
+            const Icon = feat.icon;
+            return (
+              <article key={feat.title} className="landing-feature-item">
+                <div className="landing-feature-icon" aria-hidden="true">
+                  <Icon size={16} />
+                </div>
+                <h2 className="landing-feature-title">{feat.title}</h2>
+                <p className="landing-feature-desc">{feat.text}</p>
+              </article>
+            );
+          })}
         </section>
       </main>
 

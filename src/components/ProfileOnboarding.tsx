@@ -1,9 +1,19 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Download, Moon, Sparkles, Sun } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Download,
+  Moon,
+  Sparkles,
+  Sun,
+} from 'lucide-react';
 import type { ThemeMode } from '../hooks/useTheme';
-import type { AppMode, AppRoute, StudentProfile } from '../types/study';
+import type { AppMode, AppRoute, StreamOption, StudentProfile } from '../types/study';
 import { getBuildMetadata } from '../utils/buildInfo';
+import { CLASS_QUICK_CHIPS, resolveTrackSuggestions } from '../utils/subjectCatalog';
 import { validateProfileInput } from '../utils/validation';
+import { SubjectPickerModal } from './SubjectPickerModal';
 
 interface ProfileOnboardingProps {
   mode: AppMode;
@@ -16,8 +26,6 @@ interface ProfileOnboardingProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
 }
-
-const CLASS_PRESETS = ['Class 9', 'Class 10', 'Class 11', 'Class 12', 'College'];
 
 export function ProfileOnboarding({
   mode,
@@ -32,10 +40,36 @@ export function ProfileOnboarding({
 }: ProfileOnboardingProps) {
   const [name, setName] = useState('');
   const [className, setClassName] = useState('');
+  const [stream, setStream] = useState<StreamOption | undefined>();
+  const [subjects, setSubjects] = useState<string[]>([]);
+  const [subjectsCustomized, setSubjectsCustomized] = useState(false);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [pendingSubmitAfterPicker, setPendingSubmitAfterPicker] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; className?: string }>({});
 
   const isSample = mode === 'sample';
   const buildInfo = getBuildMetadata();
+
+  const openSubjectPopupFor = (trackValue: string, autoSubmitOnConfirm = false) => {
+    const resolved = resolveTrackSuggestions(trackValue, stream);
+    setStream(resolved.requiresStream ? (stream ?? resolved.defaultStream) : undefined);
+    setSubjects(
+      resolved.suggestedSubjects.length > 0 ? resolved.suggestedSubjects : subjects,
+    );
+    setPendingSubmitAfterPicker(autoSubmitOnConfirm);
+    setIsPickerOpen(true);
+  };
+
+  const handleTrackChipClick = (preset: string) => {
+    setClassName(preset);
+    setErrors((p) => ({ ...p, className: undefined }));
+    const resolved = resolveTrackSuggestions(preset);
+    setStream(resolved.defaultStream);
+    setSubjects(resolved.suggestedSubjects);
+    setSubjectsCustomized(false);
+    setPendingSubmitAfterPicker(false);
+    setIsPickerOpen(true);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,18 +78,43 @@ export function ProfileOnboarding({
       setErrors(res.errors);
       return;
     }
-    onLogin(res.parsed);
+
+    const resolved = resolveTrackSuggestions(className, stream);
+    const activeSubjects =
+      subjectsCustomized && subjects.length > 0
+        ? subjects
+        : resolved.suggestedSubjects;
+
+    // If subjects haven't been customized yet or custom track has 0 subjects, open the popup smoothly
+    if (!subjectsCustomized || activeSubjects.length === 0) {
+      setStream(resolved.defaultStream);
+      setSubjects(activeSubjects);
+      setPendingSubmitAfterPicker(true);
+      setIsPickerOpen(true);
+      return;
+    }
+
+    onLogin({
+      name: res.parsed.name,
+      className: className.trim() ? res.parsed.className : 'General',
+      stream: resolved.requiresStream ? stream : undefined,
+      subjects: activeSubjects,
+    });
   };
 
   const handleQuickDemoFill = () => {
+    const resolved = resolveTrackSuggestions('Class 10');
     setName('Demo Learner');
     setClassName('Class 10');
+    setStream(undefined);
+    setSubjects(resolved.suggestedSubjects);
+    setSubjectsCustomized(true);
     setErrors({});
   };
 
   return (
     <main className="onboarding-wrap">
-      <div className="onboarding-card card">
+      <div className="onboarding-card card animate-pop">
         <div className="onboarding-head" style={{ justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', minWidth: 0 }}>
             <img
@@ -79,8 +138,8 @@ export function ProfileOnboarding({
               </div>
               <p className="metric-sub" style={{ margin: '0.15rem 0 0', fontSize: '0.82rem' }}>
                 {isSample
-                  ? 'Enter Name & Class to explore pre-loaded demo data.'
-                  : 'Enter your Name & Class. Saved locally—no password.'}
+                  ? 'Enter Name & Class/Exam to preview demo data.'
+                  : 'Pick your class or exam—subjects adapt automatically.'}
               </p>
             </div>
           </div>
@@ -100,7 +159,7 @@ export function ProfileOnboarding({
           <div className="demo-banner" style={{ marginBottom: '0.9rem' }}>
             <div className="demo-banner-text">
               <Sparkles size={15} />
-              <span>Demo mode pre-seeded with fictional sessions &amp; syllabus.</span>
+              <span>Pre-loaded with fictional sessions &amp; syllabus.</span>
             </div>
             <button type="button" className="btn btn-sm" onClick={handleQuickDemoFill}>
               Auto-fill
@@ -134,20 +193,20 @@ export function ProfileOnboarding({
 
           <div className="field">
             <label htmlFor="profile-class" className="field-label">
-              Class / Grade
+              Class / Target Exam
+              <span style={{ fontWeight: 500, fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                Optional
+              </span>
             </label>
-            <div className="chip-row" aria-label="Quick class options">
-              {CLASS_PRESETS.map((preset) => (
+            <div className="chip-row" aria-label="Popular class and exam tracks">
+              {CLASS_QUICK_CHIPS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   className={`chip ${
                     className.trim().toLowerCase() === preset.toLowerCase() ? 'is-selected' : ''
                   }`}
-                  onClick={() => {
-                    setClassName(preset);
-                    setErrors((p) => ({ ...p, className: undefined }));
-                  }}
+                  onClick={() => handleTrackChipClick(preset)}
                 >
                   {preset}
                 </button>
@@ -156,11 +215,12 @@ export function ProfileOnboarding({
             <input
               id="profile-class"
               type="text"
-              placeholder="e.g. Class 10"
+              placeholder="Class 1–12, JEE, NEET, UPSC, or custom..."
               className={`input ${errors.className ? 'input--error' : ''}`}
               value={className}
               onChange={(e) => {
                 setClassName(e.target.value);
+                setSubjectsCustomized(false);
                 setErrors((p) => ({ ...p, className: undefined }));
               }}
             />
@@ -171,10 +231,49 @@ export function ProfileOnboarding({
             )}
           </div>
 
-          <button type="submit" className="btn btn-launch" style={{ width: '100%' }}>
-            {isSample ? 'Enter Sample Planner' : 'Start Study Maxer'}
-            <ArrowRight size={16} />
-          </button>
+          {subjectsCustomized && subjects.length > 0 && (
+            <div className="selected-subjects-preview">
+              <div className="field-label">
+                <span>
+                  Subjects ({subjects.length})
+                  {stream ? ` · ${stream}` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => openSubjectPopupFor(className, false)}
+                >
+                  <BookOpen size={12} />
+                  Edit
+                </button>
+              </div>
+              <div className="chip-row">
+                {subjects.map((subj) => (
+                  <span key={subj} className="pill-tag mono">
+                    {subj}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            {!subjectsCustomized && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ flex: '0 0 auto' }}
+                onClick={() => openSubjectPopupFor(className, false)}
+              >
+                <BookOpen size={14} />
+                Pick Subjects
+              </button>
+            )}
+            <button type="submit" className="btn btn-launch" style={{ flex: 1 }}>
+              {isSample ? 'Enter Sample Planner' : 'Start Study Maxer'}
+              <ArrowRight size={16} />
+            </button>
+          </div>
         </form>
 
         <div className="onboarding-footer">
@@ -229,6 +328,45 @@ export function ProfileOnboarding({
           </div>
         </div>
       </div>
+
+      <SubjectPickerModal
+        isOpen={isPickerOpen}
+        classOrExam={className}
+        initialStream={stream}
+        initialSubjects={subjects}
+        confirmLabel={
+          pendingSubmitAfterPicker
+            ? isSample
+              ? 'Save & Enter Demo'
+              : 'Save & Launch App'
+            : 'Apply Subjects'
+        }
+        onClose={() => {
+          setIsPickerOpen(false);
+          setPendingSubmitAfterPicker(false);
+        }}
+        onConfirm={({ stream: nextStream, subjects: nextSubjects }) => {
+          setStream(nextStream);
+          setSubjects(nextSubjects);
+          setSubjectsCustomized(true);
+          setIsPickerOpen(false);
+
+          if (pendingSubmitAfterPicker) {
+            const res = validateProfileInput(name, className);
+            if (res.isValid && res.parsed) {
+              onLogin({
+                name: res.parsed.name,
+                className: className.trim() ? res.parsed.className : 'General',
+                stream: nextStream,
+                subjects: nextSubjects,
+              });
+            } else {
+              setErrors(res.errors);
+            }
+          }
+          setPendingSubmitAfterPicker(false);
+        }}
+      />
     </main>
   );
 }

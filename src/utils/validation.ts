@@ -122,7 +122,7 @@ export function validateProfileInput(rawName: string, rawClass: string): {
 } {
   const errors: { name?: string; className?: string } = {};
   const name = normalizeSubject(rawName);
-  const className = normalizeSubject(rawClass);
+  const className = normalizeSubject(rawClass) || 'General';
 
   if (!name) {
     errors.name = 'Please enter your name.';
@@ -130,10 +130,8 @@ export function validateProfileInput(rawName: string, rawClass: string): {
     errors.name = 'Name must be 40 characters or fewer.';
   }
 
-  if (!className) {
-    errors.className = 'Please enter or select your class / grade.';
-  } else if (className.length > 40) {
-    errors.className = 'Class / grade must be 40 characters or fewer.';
+  if (className.length > 40) {
+    errors.className = 'Class / exam must be 40 characters or fewer.';
   }
 
   if (Object.keys(errors).length > 0) {

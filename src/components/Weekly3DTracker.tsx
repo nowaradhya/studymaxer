@@ -89,14 +89,17 @@ export function Weekly3DTracker({
               </span>
               <div className="iso3d-bar-slot" style={{ height: `${maxHeight + 12}px` }}>
                 <div
-                  className={`iso3d-bar ${
+                  className={`iso3d-bar iso3d-bar--animated ${
                     day.minutes === 0
                       ? 'iso3d-bar--empty'
                       : day.isToday
                         ? 'iso3d-bar--today'
                         : 'iso3d-bar--active'
                   }`}
-                  style={{ height: `${barHeight}px` }}
+                  style={{
+                    height: `${barHeight}px`,
+                    animationDelay: `${days.indexOf(day) * 55}ms`,
+                  }}
                 >
                   <span className="iso3d-cap" aria-hidden="true" />
                   <span className="iso3d-side" aria-hidden="true" />

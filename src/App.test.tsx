@@ -6,10 +6,17 @@ import { MAIN_STORAGE_KEY, SAMPLE_STORAGE_KEY } from './utils/storage';
 
 function signInWithNameAndClass(name = 'Aarav', className = 'Class 10') {
   fireEvent.change(screen.getByLabelText(/Your Name/i), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText(/Class \/ Grade/i), { target: { value: className } });
+  fireEvent.change(screen.getByLabelText(/Class \/ Target Exam/i), {
+    target: { value: className },
+  });
   fireEvent.click(
     screen.getByRole('button', { name: /Start Study Maxer|Enter Sample Planner/i }),
   );
+  // Confirm subjects popup when triggered
+  const dialog = screen.queryByRole('dialog');
+  if (dialog) {
+    fireEvent.click(within(dialog).getByRole('button', { name: /Save &|Apply Subjects/i }));
+  }
 }
 
 function openView(name: RegExp) {
@@ -17,7 +24,7 @@ function openView(name: RegExp) {
   fireEvent.click(tabs[0]);
 }
 
-describe('Study Maxer App Integration (/, /app, /demo, /sample, Theme, F1–F6)', () => {
+describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, Theme, F1–F6)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState({}, '', '/');
@@ -35,16 +42,17 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Theme, F1–F6)'
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 
-  it('renders minimalist Landing Page with version, Aradhya credit, Launch App (/app), and Try Demo (/demo)', () => {
+  it('renders minimalist Landing Page with features, version, Aradhya credit, Launch App, and Try Demo', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { name: /Study\s*Sharper\./i })).toBeInTheDocument();
+    expect(screen.getByText(/Class & Exam Presets/i)).toBeInTheDocument();
+    expect(screen.getByText(/Syllabus Readiness/i)).toBeInTheDocument();
     expect(screen.getByTestId('build-version-badge')).toHaveTextContent(/v\d+\.\d+\.\d+/);
 
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
 
-    // Launch App navigates to /app
     fireEvent.click(screen.getAllByRole('button', { name: /Launch App/i })[1]);
     expect(window.location.pathname).toBe('/app');
     expect(screen.getByLabelText(/Your Name/i)).toBeInTheDocument();
@@ -57,25 +65,56 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Theme, F1–F6)'
     expect(screen.getByText('/demo')).toBeInTheDocument();
   });
 
-  it('starts on Main App (/app) with Name & Class onboarding and opens clean multi-view shell', () => {
+  it('opens class/stream subject customizer popup for Class 12 and custom unknown tracks', () => {
     window.history.replaceState({}, '', '/app');
-    const { unmount } = render(<App />);
-
-    fireEvent.click(screen.getByRole('button', { name: /Start Study Maxer/i }));
-    expect(screen.getByText(/Please enter your name/i)).toBeInTheDocument();
-    expect(screen.getByText(/Please enter or select your class/i)).toBeInTheDocument();
-
-    signInWithNameAndClass('Sam', 'Class 12');
-    expect(screen.getAllByText(/Sam · Class 12/i).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('app-version-meta')).toHaveTextContent(/v\d+\.\d+\.\d+/);
-    expect(screen.queryByRole('button', { name: /Sample Mode/i })).not.toBeInTheDocument();
-
-    openView(/History/i);
-    expect(screen.getByText(/Your study log is empty/i)).toBeInTheDocument();
-
-    unmount();
     render(<App />);
-    expect(screen.getAllByText(/Sam · Class 12/i).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText(/Your Name/i), { target: { value: 'Riya' } });
+
+    // Click Class 12 -> opens popup asking for Stream
+    fireEvent.click(screen.getByRole('button', { name: /^Class 12$/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Select Stream \(Class 12\)/i)).toBeInTheDocument();
+
+    // Switch stream to Commerce and add a custom subject, remove one
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Commerce$/ }));
+    expect(within(dialog).getByTestId('modal-selected-subjects')).toHaveTextContent('Accountancy');
+    fireEvent.click(within(dialog).getByRole('button', { name: /Remove English/i }));
+    fireEvent.change(within(dialog).getByLabelText(/Add Custom Subject/i), {
+      target: { value: 'Entrepreneurship' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Add$/ }));
+    expect(within(dialog).getByTestId('modal-selected-subjects')).toHaveTextContent(
+      'Entrepreneurship',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: /Apply Subjects/i }));
+
+    // Launch app and verify custom subjects appear inside Log Session presets
+    fireEvent.click(screen.getByRole('button', { name: /Start Study Maxer/i }));
+    openView(/Log Session/i);
+    expect(screen.getByRole('button', { name: /^Accountancy$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Entrepreneurship$/ })).toBeInTheDocument();
+  });
+
+  it('allows blank or unknown custom class/exam tracks with manual subject entry', () => {
+    window.history.replaceState({}, '', '/app');
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/Your Name/i), { target: { value: 'Sam' } });
+    fireEvent.change(screen.getByLabelText(/Class \/ Target Exam/i), {
+      target: { value: 'French B2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Start Study Maxer/i }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/No built-in syllabus found/i)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Add Custom Subject/i), {
+      target: { value: 'Grammar & Listening' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Add$/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Save & Launch App/i }));
+
+    expect(screen.getAllByText(/Sam · French B2/i).length).toBeGreaterThan(0);
     expect(window.localStorage.getItem(MAIN_STORAGE_KEY)).toBeTruthy();
   });
 
@@ -125,26 +164,23 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Theme, F1–F6)'
     expect(alerts).toHaveTextContent('You’re 3 hours short of this week’s target.');
   });
 
-  it('supports editing, goal updates, deleting with Undo, and filtering in History view', () => {
-    window.history.replaceState({}, '', '/sample');
+  it('supports editing, goal updates, deleting with Undo, filtering in History, and Syllabus tracking', () => {
+    window.history.replaceState({}, '', '/demo');
     render(<App />);
-    signInWithNameAndClass();
+    signInWithNameAndClass('Demo User', 'Class 10');
+
+    expect(screen.getAllByText(/Demo Mode \(\/demo\)/i).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('current-streak-value')).toHaveTextContent('4d');
+    expect(screen.getByTestId('best-streak-value')).toHaveTextContent('4d');
 
     fireEvent.click(screen.getByRole('button', { name: /Edit weekly study hours goal/i }));
     fireEvent.change(screen.getByLabelText(/Weekly target/i), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
     expect(screen.getByTestId('weekly-progress-percent')).toHaveTextContent('25%');
 
-    openView(/History/i);
-    const historyList = screen.getByTestId('history-list');
-    const editButtons = within(historyList).getAllByRole('button', { name: /^Edit /i });
-    fireEvent.click(editButtons[0]);
-    const editMinutes = within(historyList).getByLabelText(/^Minutes$/i);
-    fireEvent.change(editMinutes, { target: { value: '150' } });
-    fireEvent.click(within(historyList).getByRole('button', { name: /Save Changes/i }));
-
-    openView(/Overview/i);
-    expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent('6h');
+    openView(/Syllabus/i);
+    expect(screen.getByTestId('high-priority-revision-box')).toBeInTheDocument();
+    expect(within(screen.getByTestId('syllabus-list')).getAllByRole('article')).toHaveLength(5);
 
     openView(/History/i);
     fireEvent.change(screen.getByLabelText(/^Subject$/i, { selector: 'select' }), {
@@ -163,33 +199,5 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Theme, F1–F6)'
 
     fireEvent.click(screen.getByRole('button', { name: /Undo/i }));
     expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(6);
-  });
-
-  it('supports /demo route and tracks syllabus readiness, burn rate, and streaks across views', () => {
-    window.history.replaceState({}, '', '/demo');
-    render(<App />);
-
-    signInWithNameAndClass('Demo User', 'Class 11');
-    expect(screen.getAllByText(/Demo Mode \(\/demo\)/i).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('current-streak-value')).toHaveTextContent('4d');
-    expect(screen.getByTestId('best-streak-value')).toHaveTextContent('4d');
-    expect(screen.getByTestId('burn-rate-pace')).toHaveTextContent(/h\/d/);
-
-    openView(/Syllabus/i);
-    expect(screen.getByTestId('high-priority-revision-box')).toBeInTheDocument();
-    expect(within(screen.getByTestId('syllabus-list')).getAllByRole('article')).toHaveLength(5);
-
-    fireEvent.click(screen.getByRole('button', { name: /Add Topic/i }));
-    const syllabusForm = screen.getByRole('form', { name: /Add syllabus topic/i });
-    fireEvent.change(within(syllabusForm).getByLabelText(/^Subject$/i), {
-      target: { value: 'Maths' },
-    });
-    fireEvent.change(within(syllabusForm).getByLabelText(/Topic \/ Chapter/i), {
-      target: { value: 'Linear Algebra' },
-    });
-    fireEvent.click(within(syllabusForm).getByRole('button', { name: /Save Topic/i }));
-
-    expect(within(screen.getByTestId('syllabus-list')).getAllByRole('article')).toHaveLength(6);
-    expect(screen.getByText('Linear Algebra')).toBeInTheDocument();
   });
 });

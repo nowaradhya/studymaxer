@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenCheck,
+  BookPlus,
   CheckCircle2,
   Download,
   History,
@@ -24,6 +25,7 @@ import { ProfileOnboarding } from './components/ProfileOnboarding';
 import { StudyEntryForm } from './components/StudyEntryForm';
 import { StudyHistory } from './components/StudyHistory';
 import { SubjectChart } from './components/SubjectChart';
+import { SubjectPickerModal } from './components/SubjectPickerModal';
 import { SyllabusTracker } from './components/SyllabusTracker';
 import { Weekly3DTracker } from './components/Weekly3DTracker';
 import { usePwaInstall } from './hooks/usePwaInstall';
@@ -34,6 +36,7 @@ import type {
   AppView,
   ConfidenceLevel,
   PersistedState,
+  StreamOption,
   StudentProfile,
   StudyFilters,
   StudyLog,
@@ -115,6 +118,7 @@ export function App() {
     query: '',
   });
   const [prefillSubject, setPrefillSubject] = useState<string | null>(null);
+  const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -255,10 +259,13 @@ export function App() {
 
   const availableSubjects = useMemo(
     () =>
-      Array.from(new Set(subjectStats.map((s) => s.subject))).sort((a, b) =>
-        a.localeCompare(b),
-      ),
-    [subjectStats],
+      Array.from(
+        new Set([
+          ...(plannerState.profile?.subjects ?? []),
+          ...subjectStats.map((s) => s.subject),
+        ]),
+      ).sort((a, b) => a.localeCompare(b)),
+    [plannerState.profile?.subjects, subjectStats],
   );
 
   const weakestSubject = useMemo(() => getWeakestSubject(subjectStats), [subjectStats]);
@@ -539,6 +546,26 @@ export function App() {
     window.scrollTo?.({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const handleUpdateProfileSubjects = useCallback(
+    (result: { stream?: StreamOption; subjects: string[] }) => {
+      setPlannerState((prev) =>
+        prev.profile
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                stream: result.stream,
+                subjects: result.subjects,
+              },
+            }
+          : prev,
+      );
+      setIsSubjectModalOpen(false);
+      showToast(`Saved ${result.subjects.length} subjects`);
+    },
+    [showToast],
+  );
+
   const installModal = showManualHint && (
     <div
       className="install-modal-backdrop"
@@ -744,6 +771,16 @@ export function App() {
         </nav>
 
         <div className="sidebar-footer">
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ width: '100%' }}
+            onClick={() => setIsSubjectModalOpen(true)}
+          >
+            <BookPlus size={13} />
+            Subjects ({plannerState.profile.subjects.length})
+          </button>
+
           {!isInstalled ? (
             <button
               type="button"
@@ -843,6 +880,15 @@ export function App() {
             <button
               type="button"
               className="btn btn-icon btn-sm"
+              onClick={() => setIsSubjectModalOpen(true)}
+              aria-label="Manage subjects"
+              title="Add or remove subjects"
+            >
+              <BookPlus size={14} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-icon btn-sm"
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
               title="Toggle Dark / Light mode"
@@ -934,7 +980,7 @@ export function App() {
         )}
 
         {activeView === 'overview' && (
-          <div className="view-stack">
+          <div className="view-stack animate-view">
             <DashboardOverview
               weeklyProgress={weeklyProgress}
               weakestSubject={weakestSubject}
@@ -956,8 +1002,9 @@ export function App() {
         )}
 
         {activeView === 'log' && (
-          <div className="log-view-grid">
+          <div className="log-view-grid animate-view">
             <StudyEntryForm
+              subjectPresets={plannerState.profile.subjects}
               prefillSubject={prefillSubject}
               onPrefillConsumed={() => setPrefillSubject(null)}
               onAddSession={handleAddSession}
@@ -1014,26 +1061,31 @@ export function App() {
         )}
 
         {activeView === 'syllabus' && (
-          <SyllabusTracker
-            summary={syllabusSummary}
-            onAddTopic={handleAddTopic}
-            onUpdateTopic={handleUpdateTopic}
-            onChangeTopicStatus={handleChangeTopicStatus}
-            onDeleteTopic={handleDeleteTopic}
-            onQuickReviseSubject={handleQuickLogSubject}
-          />
+          <div className="animate-view">
+            <SyllabusTracker
+              summary={syllabusSummary}
+              subjectPresets={plannerState.profile.subjects}
+              onAddTopic={handleAddTopic}
+              onUpdateTopic={handleUpdateTopic}
+              onChangeTopicStatus={handleChangeTopicStatus}
+              onDeleteTopic={handleDeleteTopic}
+              onQuickReviseSubject={handleQuickLogSubject}
+            />
+          </div>
         )}
 
         {activeView === 'history' && (
-          <StudyHistory
-            logs={filteredLogs}
-            totalCount={plannerState.logs.length}
-            availableSubjects={availableSubjects}
-            filters={filters}
-            onFiltersChange={setFilters}
-            onUpdateSession={handleUpdateSession}
-            onDeleteSession={handleDeleteSession}
-          />
+          <div className="animate-view">
+            <StudyHistory
+              logs={filteredLogs}
+              totalCount={plannerState.logs.length}
+              availableSubjects={availableSubjects}
+              filters={filters}
+              onFiltersChange={setFilters}
+              onUpdateSession={handleUpdateSession}
+              onDeleteSession={handleDeleteSession}
+            />
+          </div>
         )}
 
         {/* Mobile subtle attribution + version bar */}
@@ -1077,6 +1129,16 @@ export function App() {
       </nav>
 
       {installModal}
+
+      <SubjectPickerModal
+        isOpen={isSubjectModalOpen}
+        classOrExam={plannerState.profile.className}
+        initialStream={plannerState.profile.stream}
+        initialSubjects={plannerState.profile.subjects}
+        confirmLabel="Update Subjects"
+        onClose={() => setIsSubjectModalOpen(false)}
+        onConfirm={handleUpdateProfileSubjects}
+      />
 
       {/* Instant feedback + Undo toast */}
       {toast && (

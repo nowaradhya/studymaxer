@@ -23,6 +23,7 @@ import {
   validateTargetGoalInput,
   validateWeeklyGoalInput,
 } from './validation';
+import { resolveTrackSuggestions } from './subjectCatalog';
 
 const TODAY = '2026-12-12';
 
@@ -332,5 +333,44 @@ describe('syllabus readiness, target-date burn rate & streak engine', () => {
     expect(atRisk.currentStreak).toBe(2);
     expect(atRisk.streakAtRisk).toBe(true);
     expect(atRisk.bestStreak).toBe(2);
+  });
+});
+
+describe('subjectCatalog track & stream resolver', () => {
+  it('resolves Class 1–10 grades without requiring a stream', () => {
+    const class4 = resolveTrackSuggestions('Class 4');
+    expect(class4.kind).toBe('school_1_10');
+    expect(class4.requiresStream).toBe(false);
+    expect(class4.suggestedSubjects).toContain('EVS / Science');
+
+    const class10 = resolveTrackSuggestions('10th');
+    expect(class10.kind).toBe('school_1_10');
+    expect(class10.suggestedSubjects).toContain('Social Science');
+  });
+
+  it('resolves Class 11–12 with stream selection (PCM, PCB, Commerce, Humanities)', () => {
+    const pcm = resolveTrackSuggestions('Class 12', 'Science (PCM)');
+    expect(pcm.kind).toBe('school_11_12');
+    expect(pcm.requiresStream).toBe(true);
+    expect(pcm.suggestedSubjects).toContain('Physics');
+    expect(pcm.suggestedSubjects).toContain('Maths');
+
+    const commerce = resolveTrackSuggestions('11th', 'Commerce');
+    expect(commerce.suggestedSubjects).toContain('Accountancy');
+    expect(commerce.suggestedSubjects).toContain('Business Studies');
+  });
+
+  it('resolves popular exams and leaves unknown tracks empty for custom entry', () => {
+    const neet = resolveTrackSuggestions('NEET');
+    expect(neet.kind).toBe('exam');
+    expect(neet.suggestedSubjects).toEqual(['Physics', 'Chemistry', 'Biology']);
+
+    const upsc = resolveTrackSuggestions('UPSC CSE');
+    expect(upsc.kind).toBe('exam');
+    expect(upsc.suggestedSubjects).toContain('Polity');
+
+    const unknown = resolveTrackSuggestions('Japanese JLPT N3');
+    expect(unknown.kind).toBe('custom');
+    expect(unknown.suggestedSubjects).toEqual([]);
   });
 });

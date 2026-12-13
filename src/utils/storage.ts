@@ -1,6 +1,7 @@
 import type {
   AppMode,
   PersistedState,
+  StreamOption,
   StudentProfile,
   StudyLog,
   SyllabusItem,
@@ -8,7 +9,7 @@ import type {
   TargetGoal,
 } from '../types/study';
 import { addDaysISO, getLocalISODate, isValidISODate } from './dateUtils';
-import { normalizeSubject, SYLLABUS_STATUSES } from './validation';
+import { PRESET_SUBJECTS, normalizeSubject, SYLLABUS_STATUSES } from './validation';
 
 export const MAIN_STORAGE_KEY = 'studymaxer_main_state_v1';
 export const SAMPLE_STORAGE_KEY = 'studymaxer_sample_state_v1';
@@ -208,15 +209,30 @@ function isValidTargetGoal(item: unknown): item is TargetGoal {
   );
 }
 
-function isValidProfile(item: unknown): item is StudentProfile {
-  if (!item || typeof item !== 'object') return false;
+function normalizePersistedProfile(item: unknown): StudentProfile | null {
+  if (!item || typeof item !== 'object') return null;
   const candidate = item as Record<string, unknown>;
-  return (
-    typeof candidate.name === 'string' &&
-    normalizeSubject(candidate.name).length > 0 &&
-    typeof candidate.className === 'string' &&
-    normalizeSubject(candidate.className).length > 0
-  );
+  if (
+    typeof candidate.name !== 'string' ||
+    normalizeSubject(candidate.name).length === 0 ||
+    typeof candidate.className !== 'string' ||
+    normalizeSubject(candidate.className).length === 0
+  ) {
+    return null;
+  }
+
+  const subjects = Array.isArray(candidate.subjects)
+    ? candidate.subjects
+        .filter((s): s is string => typeof s === 'string' && normalizeSubject(s).length > 0)
+        .map((s) => normalizeSubject(s))
+    : [...PRESET_SUBJECTS];
+
+  return {
+    name: normalizeSubject(candidate.name),
+    className: normalizeSubject(candidate.className),
+    stream: typeof candidate.stream === 'string' ? (candidate.stream as StreamOption) : undefined,
+    subjects: subjects.length > 0 ? subjects : [...PRESET_SUBJECTS],
+  };
 }
 
 export function createInitialState(
@@ -292,7 +308,7 @@ export function loadPlannerState(
         ? createSampleTargetGoal(todayISO)
         : null;
 
-    const validProfile = isValidProfile(parsed.profile) ? parsed.profile : null;
+    const validProfile = normalizePersistedProfile(parsed.profile);
 
     return {
       version: 1,

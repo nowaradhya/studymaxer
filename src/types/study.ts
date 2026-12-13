@@ -3,6 +3,12 @@ export type AppMode = 'main' | 'sample';
 export type AppRoute = 'landing' | 'app' | 'sample' | 'demo';
 export type AppView = 'overview' | 'log' | 'syllabus' | 'history';
 
+export type StreamOption =
+  | 'Science (PCM)'
+  | 'Science (PCB)'
+  | 'Commerce'
+  | 'Humanities / Arts';
+
 export type SyllabusStatus =
   | 'Not Started'
   | 'In Progress'
@@ -12,6 +18,8 @@ export type SyllabusStatus =
 export interface StudentProfile {
   name: string;
   className: string;
+  stream?: StreamOption;
+  subjects: string[];
 }
 
 export interface StudyLog {

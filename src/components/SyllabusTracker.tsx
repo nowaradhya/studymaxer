@@ -23,6 +23,7 @@ import {
 
 interface SyllabusTrackerProps {
   summary: SyllabusSummary;
+  subjectPresets?: readonly string[];
   onAddTopic: (item: {
     subject: string;
     topic: string;
@@ -58,6 +59,7 @@ function getStatusPillClass(status: SyllabusStatus): string {
 
 export function SyllabusTracker({
   summary,
+  subjectPresets = PRESET_SUBJECTS,
   onAddTopic,
   onUpdateTopic,
   onChangeTopicStatus,
@@ -273,7 +275,7 @@ export function SyllabusTracker({
               Subject
             </label>
             <div className="chip-row">
-              {PRESET_SUBJECTS.map((preset) => (
+              {subjectPresets.map((preset) => (
                 <button
                   key={preset}
                   type="button"

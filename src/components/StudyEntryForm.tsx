@@ -9,6 +9,7 @@ import {
 } from '../utils/validation';
 
 interface StudyEntryFormProps {
+  subjectPresets?: readonly string[];
   prefillSubject?: string | null;
   onPrefillConsumed?: () => void;
   onAddSession: (entry: {
@@ -22,6 +23,7 @@ interface StudyEntryFormProps {
 const DURATION_PRESETS = [25, 45, 60, 90];
 
 export function StudyEntryForm({
+  subjectPresets = PRESET_SUBJECTS,
   prefillSubject,
   onPrefillConsumed,
   onAddSession,
@@ -129,7 +131,7 @@ export function StudyEntryForm({
             Subject
           </label>
           <div className="chip-row" aria-label="Preset subjects">
-            {PRESET_SUBJECTS.map((preset) => (
+            {subjectPresets.map((preset) => (
               <button
                 key={preset}
                 type="button"
