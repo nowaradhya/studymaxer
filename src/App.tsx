@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   History,
+  Home,
   LayoutDashboard,
   LogOut,
   PlusCircle,
@@ -16,14 +17,18 @@ import {
   X,
 } from 'lucide-react';
 import { DashboardOverview } from './components/DashboardOverview';
+import { LandingPage } from './components/LandingPage';
 import { ProfileOnboarding } from './components/ProfileOnboarding';
 import { StudyEntryForm } from './components/StudyEntryForm';
 import { StudyHistory } from './components/StudyHistory';
 import { SubjectChart } from './components/SubjectChart';
 import { SyllabusTracker } from './components/SyllabusTracker';
+import { Weekly3DTracker } from './components/Weekly3DTracker';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import type {
   AppMode,
+  AppRoute,
+  AppView,
   ConfidenceLevel,
   PersistedState,
   StudentProfile,
@@ -33,7 +38,8 @@ import type {
   SyllabusStatus,
   TargetGoal,
 } from './types/study';
-import { getLocalISODate } from './utils/dateUtils';
+import { getBuildMetadata } from './utils/buildInfo';
+import { formatReadableDate, getLocalISODate } from './utils/dateUtils';
 import {
   createInitialState,
   createSampleLogs,
@@ -64,9 +70,22 @@ interface ToastState {
   };
 }
 
-function getModeFromLocation(): AppMode {
-  if (typeof window === 'undefined') return 'main';
-  return window.location.pathname.startsWith('/sample') ? 'sample' : 'main';
+function getRouteFromLocation(): AppRoute {
+  if (typeof window === 'undefined') return 'landing';
+  const path = window.location.pathname;
+  if (path.startsWith('/sample')) return 'sample';
+  if (path.startsWith('/app')) return 'app';
+  return 'landing';
+}
+
+function routeToMode(route: AppRoute): AppMode {
+  return route === 'sample' ? 'sample' : 'main';
+}
+
+function routeToPath(route: AppRoute): string {
+  if (route === 'sample') return '/sample';
+  if (route === 'app') return '/app';
+  return '/';
 }
 
 function generateId(prefix = 'item'): string {
@@ -78,9 +97,11 @@ function generateId(prefix = 'item'): string {
 
 export function App() {
   const [todayISO] = useState<string>(() => getLocalISODate());
-  const [mode, setMode] = useState<AppMode>(() => getModeFromLocation());
+  const [route, setRoute] = useState<AppRoute>(() => getRouteFromLocation());
+  const mode = routeToMode(route);
+  const [activeView, setActiveView] = useState<AppView>('overview');
   const [plannerState, setPlannerState] = useState<PersistedState>(() =>
-    loadPlannerState(getModeFromLocation(), getLocalISODate()),
+    loadPlannerState(routeToMode(getRouteFromLocation()), getLocalISODate()),
   );
   const [filters, setFilters] = useState<StudyFilters>({
     subject: 'ALL',
@@ -94,6 +115,7 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
   const toastTimerRef = useRef<number | null>(null);
+  const buildInfo = useMemo(() => getBuildMetadata(), []);
 
   const {
     canOneClickInstall,
@@ -104,15 +126,19 @@ export function App() {
   } = usePwaInstall();
 
   useEffect(() => {
+    if (route === 'landing') return;
     savePlannerState(mode, plannerState);
-  }, [mode, plannerState]);
+  }, [route, mode, plannerState]);
 
   useEffect(() => {
     const onPopState = () => {
-      const nextMode = getModeFromLocation();
-      setMode(nextMode);
-      setPlannerState(loadPlannerState(nextMode, todayISO));
+      const nextRoute = getRouteFromLocation();
+      setRoute(nextRoute);
+      if (nextRoute !== 'landing') {
+        setPlannerState(loadPlannerState(routeToMode(nextRoute), todayISO));
+      }
       setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
+      setActiveView('overview');
     };
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -151,18 +177,27 @@ export function App() {
     };
   }, []);
 
-  const handleSwitchMode = useCallback(
-    (targetMode: AppMode) => {
-      const targetPath = targetMode === 'sample' ? '/sample' : '/';
+  const handleNavigateRoute = useCallback(
+    (targetRoute: AppRoute) => {
+      const targetPath = routeToPath(targetRoute);
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
-      setMode(targetMode);
-      setPlannerState(loadPlannerState(targetMode, todayISO));
+      setRoute(targetRoute);
+      if (targetRoute !== 'landing') {
+        setPlannerState(loadPlannerState(routeToMode(targetRoute), todayISO));
+        setActiveView('overview');
+      }
       setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
     },
     [todayISO],
   );
+
+  const handleSelectView = useCallback((view: AppView) => {
+    setActiveView(view);
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const handleLogin = useCallback(
     (profile: StudentProfile) => {
@@ -171,6 +206,7 @@ export function App() {
         hasInitialized: true,
         profile,
       }));
+      setActiveView('overview');
       showToast(`Welcome, ${profile.name} (${profile.className})!`);
     },
     [showToast],
@@ -188,6 +224,7 @@ export function App() {
     const nextState = createInitialState('sample', freshToday);
     setPlannerState(nextState);
     setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
+    setActiveView('overview');
     showToast('Sample demo reset — sign in with Name & Class to start fresh');
   }, [showToast]);
 
@@ -492,8 +529,8 @@ export function App() {
 
   const handleQuickLogSubject = useCallback((subject: string) => {
     setPrefillSubject(subject);
-    const el = document.getElementById('log-session');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setActiveView('log');
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
   }, []);
 
   const installModal = showManualHint && (
@@ -549,13 +586,11 @@ export function App() {
     </div>
   );
 
-  if (!plannerState.profile) {
+  if (route === 'landing') {
     return (
       <>
-        <ProfileOnboarding
-          mode={mode}
-          onLogin={handleLogin}
-          onSwitchMode={handleSwitchMode}
+        <LandingPage
+          onOpenApp={() => handleNavigateRoute('app')}
           canOneClickInstall={canOneClickInstall}
           isInstalled={isInstalled}
           onInstallClick={handleInstallClick}
@@ -565,113 +600,89 @@ export function App() {
     );
   }
 
+  if (!plannerState.profile) {
+    return (
+      <>
+        <ProfileOnboarding
+          mode={mode}
+          onLogin={handleLogin}
+          onNavigateRoute={handleNavigateRoute}
+          canOneClickInstall={canOneClickInstall}
+          isInstalled={isInstalled}
+          onInstallClick={handleInstallClick}
+        />
+        {installModal}
+      </>
+    );
+  }
+
+  const navItems: Array<{
+    id: AppView;
+    label: string;
+    shortLabel: string;
+    badge?: string | number;
+    icon: typeof LayoutDashboard;
+  }> = [
+    {
+      id: 'overview',
+      label: 'Overview',
+      shortLabel: 'Overview',
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'log',
+      label: 'Log Session',
+      shortLabel: 'Log',
+      icon: PlusCircle,
+    },
+    {
+      id: 'syllabus',
+      label: 'Syllabus',
+      shortLabel: 'Syllabus',
+      badge:
+        syllabusSummary.highPriorityTopics.length > 0
+          ? `${syllabusSummary.highPriorityTopics.length}!`
+          : syllabusSummary.totalTopics || undefined,
+      icon: BookOpenCheck,
+    },
+    {
+      id: 'history',
+      label: 'History',
+      shortLabel: 'History',
+      badge: plannerState.logs.length || undefined,
+      icon: History,
+    },
+  ];
+
   return (
-    <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand">
-            <img src="/logo.svg" alt="Study Maxer logo" width={38} height={38} />
-            <div>
-              <h1 className="brand-title">Study Maxer</h1>
-              <div className="brand-sub">
-                <span>Smart Study Planner</span>
-                {mode === 'sample' && (
-                  <span className="pill-tag pill-tag--lime mono">/sample Demo</span>
-                )}
-                {!isOnline && (
-                  <span className="pill-tag pill-tag--amber mono">
-                    <WifiOff size={11} />
-                    Offline
-                  </span>
-                )}
-              </div>
+    <div className="app-frame">
+      {/* Desktop App Sidebar */}
+      <aside className="app-sidebar" aria-label="Study Maxer navigation">
+        <div className="sidebar-brand">
+          <img src="/logo.svg" alt="Study Maxer logo" width={38} height={38} />
+          <div>
+            <h1 className="brand-title">Study Maxer</h1>
+            <div className="brand-sub">
+              <span>{mode === 'sample' ? '/sample Demo' : 'Planner'}</span>
+              {!isOnline && (
+                <span className="pill-tag pill-tag--amber mono">
+                  <WifiOff size={10} />
+                  Offline
+                </span>
+              )}
             </div>
           </div>
+        </div>
 
-          <nav className="topbar-nav" aria-label="Primary navigation">
-            <a href="#dashboard" className="btn btn-ghost btn-sm">
-              <LayoutDashboard size={14} />
-              Overview
-            </a>
-            <a href="#log-session" className="btn btn-ghost btn-sm">
-              <PlusCircle size={14} />
-              Log
-            </a>
-            <a href="#syllabus" className="btn btn-ghost btn-sm">
-              <BookOpenCheck size={14} />
-              Syllabus
-            </a>
-            <a href="#history" className="btn btn-ghost btn-sm">
-              <History size={14} />
-              History
-            </a>
-          </nav>
-
-          <div className="topbar-actions">
-            <span className="pill-tag mono" title="Signed in locally on this device">
+        <div className="sidebar-profile">
+          <div className="pill-tag mono" style={{ width: '100%', justifyContent: 'space-between' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
               <User size={12} />
               {plannerState.profile.name} · {plannerState.profile.className}
             </span>
-
-            {!isInstalled ? (
-              <button
-                type="button"
-                className="btn btn-accent btn-sm"
-                onClick={handleInstallClick}
-                title={
-                  canOneClickInstall
-                    ? 'Install Study Maxer onto your device in 1 click'
-                    : 'Install Study Maxer for offline use'
-                }
-              >
-                <Download size={13} />
-                Install App
-              </button>
-            ) : (
-              <span className="pill-tag pill-tag--emerald mono">
-                <CheckCircle2 size={11} />
-                Installed
-              </span>
-            )}
-
-            {mode === 'sample' && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={handleResetSampleFlow}
-                  title="Restart sample flow from Name & Class login"
-                >
-                  <RotateCcw size={13} />
-                  Reset Sample
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => handleSwitchMode('main')}
-                >
-                  Main App
-                </button>
-              </>
-            )}
-
-            {(plannerState.logs.length > 0 ||
-              plannerState.syllabusItems.length > 0 ||
-              plannerState.targetGoal !== null) && (
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={handleClearAll}
-                title="Remove all stored study sessions and syllabus topics"
-              >
-                <Trash2 size={13} />
-                Clear
-              </button>
-            )}
-
             <button
               type="button"
-              className="btn btn-sm"
+              className="sidebar-icon-btn"
               onClick={handleLogout}
               title="Switch student name or class"
               aria-label="Switch profile"
@@ -680,21 +691,184 @@ export function App() {
             </button>
           </div>
         </div>
+
+        <nav className="sidebar-nav" role="tablist" aria-label="App views">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`sidebar-nav-btn ${isActive ? 'is-active' : ''}`}
+                onClick={() => handleSelectView(item.id)}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Icon size={16} />
+                  {item.label}
+                </span>
+                {item.badge !== undefined && (
+                  <span className="pill-tag mono" style={{ fontSize: '0.7rem' }}>
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-footer">
+          {!isInstalled ? (
+            <button
+              type="button"
+              className="btn btn-accent btn-sm"
+              style={{ width: '100%' }}
+              onClick={handleInstallClick}
+            >
+              <Download size={13} />
+              Install App
+            </button>
+          ) : (
+            <div className="pill-tag pill-tag--emerald mono" style={{ justifyContent: 'center' }}>
+              <CheckCircle2 size={11} />
+              Installed Offline
+            </div>
+          )}
+
+          {mode === 'sample' && (
+            <div style={{ display: 'flex', gap: '0.4rem' }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ flex: 1 }}
+                onClick={handleResetSampleFlow}
+              >
+                <RotateCcw size={12} />
+                Reset
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ flex: 1 }}
+                onClick={() => handleNavigateRoute('app')}
+              >
+                Main App
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '0.4rem' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ flex: 1 }}
+              onClick={() => handleNavigateRoute('landing')}
+            >
+              <Home size={12} />
+              Home
+            </button>
+            {(plannerState.logs.length > 0 ||
+              plannerState.syllabusItems.length > 0 ||
+              plannerState.targetGoal !== null) && (
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                style={{ flex: 1 }}
+                onClick={handleClearAll}
+              >
+                <Trash2 size={12} />
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div className="sidebar-version mono" data-testid="app-version-meta">
+            <span>{buildInfo.version}</span>
+            <span>Deployed {buildInfo.deployedLabel}</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile Top Header */}
+      <header className="topbar mobile-topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <img src="/logo.svg" alt="Study Maxer logo" width={34} height={34} />
+            <div>
+              <span className="brand-title" style={{ display: 'block', fontSize: '1.02rem' }}>
+                Study Maxer
+              </span>
+              <div className="brand-sub">
+                <span>
+                  {plannerState.profile.name} · {plannerState.profile.className}
+                </span>
+                <span className="mono">{buildInfo.version}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="topbar-actions">
+            {!isInstalled && (
+              <button type="button" className="btn btn-accent btn-sm" onClick={handleInstallClick}>
+                <Download size={12} />
+                Install
+              </button>
+            )}
+            {mode === 'sample' && (
+              <button type="button" className="btn btn-sm" onClick={handleResetSampleFlow}>
+                <RotateCcw size={12} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleLogout}
+              aria-label="Switch profile"
+            >
+              <LogOut size={12} />
+            </button>
+          </div>
+        </div>
       </header>
 
-      <main className="app-shell">
+      {/* Main Active View Canvas */}
+      <main className="app-canvas">
+        <div className="canvas-header">
+          <div>
+            <p className="card-eyebrow">
+              {mode === 'sample' ? 'Sample Mode (/sample)' : 'Study Maxer Workspace'} ·{' '}
+              {buildInfo.version} · Deployed {buildInfo.deployedLabel}
+            </p>
+            <h2 className="canvas-title">
+              {navItems.find((n) => n.id === activeView)?.label}
+            </h2>
+          </div>
+
+          {activeView !== 'log' && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => handleSelectView('log')}
+            >
+              <PlusCircle size={14} />
+              Quick Log
+            </button>
+          )}
+        </div>
+
         {mode === 'sample' && hasSampleData && (
           <div className="demo-banner" role="status">
             <div className="demo-banner-text">
               <Sparkles size={16} />
               <span>
-                <strong>Sample Mode (/sample):</strong> Exploring with fictional demo sessions &amp;
-                syllabus. Switch to Main App (/) anytime for your own blank planner.
+                <strong>Sample Mode (/sample):</strong> Fictional demo sessions &amp; syllabus loaded.
               </span>
             </div>
             <div className="demo-banner-actions">
               <button type="button" className="btn btn-sm" onClick={handleLoadSampleSessions}>
-                Reload Sample Data
+                Reload Sample
               </button>
               <button type="button" className="btn btn-sm" onClick={handleClearAll}>
                 Clear Data
@@ -703,70 +877,129 @@ export function App() {
           </div>
         )}
 
-        <DashboardOverview
-          weeklyProgress={weeklyProgress}
-          weakestSubject={weakestSubject}
-          alerts={smartAlerts}
-          burnRate={burnRate}
-          streaks={streaks}
-          syllabusReadinessPercent={syllabusSummary.overallReadinessPercent}
-          syllabusTotalTopics={syllabusSummary.totalTopics}
-          onUpdateGoal={handleUpdateGoal}
-          onUpdateTargetGoal={handleUpdateTargetGoal}
-          onQuickLogSubject={handleQuickLogSubject}
-        />
+        {activeView === 'overview' && (
+          <div className="view-stack">
+            <DashboardOverview
+              weeklyProgress={weeklyProgress}
+              weakestSubject={weakestSubject}
+              alerts={smartAlerts}
+              burnRate={burnRate}
+              streaks={streaks}
+              syllabusReadinessPercent={syllabusSummary.overallReadinessPercent}
+              syllabusTotalTopics={syllabusSummary.totalTopics}
+              onUpdateGoal={handleUpdateGoal}
+              onUpdateTargetGoal={handleUpdateTargetGoal}
+              onQuickLogSubject={handleQuickLogSubject}
+              onOpenSyllabus={() => handleSelectView('syllabus')}
+            />
+            <div className="overview-visuals-grid">
+              <Weekly3DTracker logs={plannerState.logs} todayISO={todayISO} />
+              <SubjectChart subjectStats={subjectStats} />
+            </div>
+          </div>
+        )}
 
-        <div className="workspace-grid">
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+        {activeView === 'log' && (
+          <div className="log-view-grid">
             <StudyEntryForm
               prefillSubject={prefillSubject}
               onPrefillConsumed={() => setPrefillSubject(null)}
               onAddSession={handleAddSession}
             />
-            <SubjectChart subjectStats={subjectStats} />
+            <div className="view-stack">
+              <Weekly3DTracker logs={plannerState.logs} todayISO={todayISO} compact />
+              <section className="card" aria-label="Recent logged sessions">
+                <div className="card-header">
+                  <div>
+                    <p className="card-eyebrow">Latest Activity</p>
+                    <h3 className="card-title">Recent Sessions</h3>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => handleSelectView('history')}
+                  >
+                    View All ({plannerState.logs.length})
+                  </button>
+                </div>
+                {sortedLogs.length === 0 ? (
+                  <p className="metric-sub" style={{ margin: 0, fontSize: '0.84rem' }}>
+                    No sessions logged yet. Add your first study sprint on the left!
+                  </p>
+                ) : (
+                  <div className="history-list">
+                    {sortedLogs.slice(0, 4).map((log) => (
+                      <div
+                        key={log.id}
+                        className="history-item"
+                        style={{ padding: '0.6rem 0.75rem' }}
+                      >
+                        <div className="history-item-main">
+                          <div>
+                            <strong>{log.subject}</strong>
+                            <div className="history-date mono">
+                              {formatReadableDate(log.date, todayISO)} · {log.date}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                            <span className="pill-tag mono">{log.confidence}/5</span>
+                            <span className="history-duration mono">
+                              {formatDuration(log.minutes)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
           </div>
+        )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-            <SyllabusTracker
-              summary={syllabusSummary}
-              onAddTopic={handleAddTopic}
-              onUpdateTopic={handleUpdateTopic}
-              onChangeTopicStatus={handleChangeTopicStatus}
-              onDeleteTopic={handleDeleteTopic}
-              onQuickReviseSubject={handleQuickLogSubject}
-            />
+        {activeView === 'syllabus' && (
+          <SyllabusTracker
+            summary={syllabusSummary}
+            onAddTopic={handleAddTopic}
+            onUpdateTopic={handleUpdateTopic}
+            onChangeTopicStatus={handleChangeTopicStatus}
+            onDeleteTopic={handleDeleteTopic}
+            onQuickReviseSubject={handleQuickLogSubject}
+          />
+        )}
 
-            <StudyHistory
-              logs={filteredLogs}
-              totalCount={plannerState.logs.length}
-              availableSubjects={availableSubjects}
-              filters={filters}
-              onFiltersChange={setFilters}
-              onUpdateSession={handleUpdateSession}
-              onDeleteSession={handleDeleteSession}
-            />
-          </div>
-        </div>
+        {activeView === 'history' && (
+          <StudyHistory
+            logs={filteredLogs}
+            totalCount={plannerState.logs.length}
+            availableSubjects={availableSubjects}
+            filters={filters}
+            onFiltersChange={setFilters}
+            onUpdateSession={handleUpdateSession}
+            onDeleteSession={handleDeleteSession}
+          />
+        )}
       </main>
 
-      {/* Mobile-first sticky bottom navigation */}
-      <nav className="mobile-nav" aria-label="Mobile quick navigation">
-        <a href="#dashboard" className="mobile-nav-link">
-          <LayoutDashboard size={14} />
-          Overview
-        </a>
-        <a href="#log-session" className="mobile-nav-link is-active">
-          <PlusCircle size={14} />
-          Log
-        </a>
-        <a href="#syllabus" className="mobile-nav-link">
-          <BookOpenCheck size={14} />
-          Syllabus
-        </a>
-        <a href="#history" className="mobile-nav-link">
-          <History size={14} />
-          History
-        </a>
+      {/* Mobile-first 4-Tab App Bottom Navigation */}
+      <nav className="mobile-nav" role="tablist" aria-label="Mobile app views">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              onClick={() => handleSelectView(item.id)}
+            >
+              <Icon size={14} />
+              {item.shortLabel}
+            </button>
+          );
+        })}
       </nav>
 
       {installModal}
@@ -798,7 +1031,7 @@ export function App() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

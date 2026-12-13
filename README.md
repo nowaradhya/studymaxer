@@ -2,11 +2,12 @@
 
 **Study Maxer** is a responsive, zero-backend, offline-first Progressive Web App (PWA) built to help students track daily study sessions, monitor rolling 7-day weekly study goals, spot low-confidence subjects, and stay consistent with dynamic smart alerts — all persisted locally in browser `localStorage` with zero passwords, zero external databases, and zero API keys.
 
-## Live Modes: Main App (`/`) & Sample Demo (`/sample`)
+## Live Routes: Landing Page (`/`), Main App (`/app`), & Sample Demo (`/sample`)
 
-- **Main App (`/`)**: Opens with a lightweight **Name & Class** setup (no email, no password, no server account) and launches a clean personal study planner stored in `localStorage`.
-- **Sample Walkthrough (`/sample`)**: Starts from the exact same **Name & Class** screen so you can walk through the entire onboarding flow from scratch, then automatically opens with clearly labeled fictional sample study sessions. Use **Reset Sample** in the top bar anytime to replay the start-to-finish walkthrough.
-- **One-Click Install & 100% Offline**: Click **Install App** in the top bar (or use your browser's Add to Home Screen prompt) to install Study Maxer onto mobile or desktop and use it completely offline via Service Worker precaching.
+- **Landing Page (`/`)**: Introduces Study Maxer with a live 3D 7-day sprint preview, feature highlights, build version & last-deployed timestamp, 1-click **Install App** button, and **Open Study Maxer (`/app`)** CTA.
+- **Main App (`/app`)**: Opens with a lightweight **Name & Class** setup (no email, no password, no server account) and launches a multi-view App Shell (`Overview`, `Log Session`, `Syllabus`, `History`) stored in `localStorage`.
+- **Sample Walkthrough (`/sample`)**: Starts from the exact same **Name & Class** screen so you can walk through the entire onboarding flow from scratch, then automatically opens the App Shell pre-loaded with clearly labeled fictional sample study sessions, syllabus topics, and a milestone target. Use **Reset** in the sidebar/header anytime to replay from start to finish.
+- **One-Click Install & 100% Offline**: Click **Install App** (or use your browser's Add to Home Screen prompt) to install Study Maxer onto mobile or desktop and use it completely offline via Service Worker precaching.
 
 ---
 
@@ -32,8 +33,8 @@
 
 ## Advanced Features
 
-- **Confidence-Weighted Syllabus & Revision Readiness Tracker**: Manage topics (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`, optional target date), view per-subject and overall readiness %, and automatically surface **High-Priority Revision** topics linked to low logged confidence or subject inactivity.
-- **Target-Date Burn Rate & Streak Engine**: Set a milestone target date and total study hours to see exact daily hours/minutes needed (`on_track`, `due_today`, `past_due`, `completed`), paired with **Current Streak** and **Best Streak** tracking.
+- **Confidence-Weighted Syllabus & Revision Readiness Tracker**: Dedicated `Syllabus` view to manage topics (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`, optional target date), view per-subject and overall readiness %, and automatically surface **High-Priority Revision** topics linked to low logged confidence or subject inactivity.
+- **Target-Date Burn Rate, Streaks & 3D 7-Day Pulse**: Set a milestone target date and total study hours to see exact daily hours/minutes needed (`on_track`, `due_today`, `past_due`, `completed`), paired with **Current Streak**, **Best Streak**, and a minimalist **3D 7-Day Volume** visualizer.
 
 ---
 

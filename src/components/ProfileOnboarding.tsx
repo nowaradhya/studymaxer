@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { ArrowRight, Download, Sparkles, WifiOff } from 'lucide-react';
-import type { AppMode, StudentProfile } from '../types/study';
+import { ArrowLeft, ArrowRight, Download, Sparkles, WifiOff } from 'lucide-react';
+import type { AppMode, AppRoute, StudentProfile } from '../types/study';
+import { getBuildMetadata } from '../utils/buildInfo';
 import { validateProfileInput } from '../utils/validation';
 
 interface ProfileOnboardingProps {
   mode: AppMode;
   onLogin: (profile: StudentProfile) => void;
-  onSwitchMode: (targetMode: AppMode) => void;
+  onNavigateRoute: (route: AppRoute) => void;
   canOneClickInstall: boolean;
   isInstalled: boolean;
   onInstallClick: () => void;
@@ -17,7 +18,7 @@ const CLASS_PRESETS = ['Class 9', 'Class 10', 'Class 11', 'Class 12', 'College /
 export function ProfileOnboarding({
   mode,
   onLogin,
-  onSwitchMode,
+  onNavigateRoute,
   canOneClickInstall,
   isInstalled,
   onInstallClick,
@@ -27,6 +28,7 @@ export function ProfileOnboarding({
   const [errors, setErrors] = useState<{ name?: string; className?: string }>({});
 
   const isSample = mode === 'sample';
+  const buildInfo = getBuildMetadata();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,7 +85,7 @@ export function ProfileOnboarding({
             <div className="demo-banner-text">
               <Sparkles size={16} />
               <span>
-                <strong>Sample Walkthrough:</strong> Enter any Name & Class below to open the
+                <strong>Sample Walkthrough:</strong> Enter any Name &amp; Class below to open the
                 planner pre-loaded with fictional demo study sessions.
               </span>
             </div>
@@ -162,18 +164,32 @@ export function ProfileOnboarding({
           </button>
         </form>
 
-        {(isSample || !isInstalled) && (
-          <div className="onboarding-footer">
+        <div className="onboarding-footer">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onNavigateRoute('landing')}
+            >
+              <ArrowLeft size={13} />
+              Home
+            </button>
+
             {isSample && (
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => onSwitchMode('main')}
+                onClick={() => onNavigateRoute('app')}
               >
-                Switch to Clean Main App (/)
+                Main App (/app)
               </button>
             )}
+          </div>
 
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+              {buildInfo.version} · {buildInfo.deployedLabel}
+            </span>
             {!isInstalled && (
               <button
                 type="button"
@@ -190,7 +206,7 @@ export function ProfileOnboarding({
               </button>
             )}
           </div>
-        )}
+        </div>
       </div>
     </main>
   );

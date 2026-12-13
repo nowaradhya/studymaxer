@@ -35,6 +35,7 @@ interface DashboardOverviewProps {
   onUpdateGoal: (newGoalHours: number) => void;
   onUpdateTargetGoal: (goal: TargetGoal | null) => void;
   onQuickLogSubject: (subject: string) => void;
+  onOpenSyllabus?: () => void;
 }
 
 export function DashboardOverview({
@@ -48,6 +49,7 @@ export function DashboardOverview({
   onUpdateGoal,
   onUpdateTargetGoal,
   onQuickLogSubject,
+  onOpenSyllabus,
 }: DashboardOverviewProps) {
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState(String(weeklyProgress.goalHours));
@@ -495,7 +497,12 @@ export function DashboardOverview({
 
             <div className="streak-divider" aria-hidden="true" />
 
-            <a href="#syllabus" className="streak-stat streak-link">
+            <button
+              type="button"
+              onClick={onOpenSyllabus}
+              className="streak-stat streak-link"
+              style={{ textAlign: 'left' }}
+            >
               <span className="metric-value mono" style={{ fontSize: '1.55rem' }}>
                 {syllabusReadinessPercent}%
               </span>
@@ -503,7 +510,7 @@ export function DashboardOverview({
                 <BookOpenCheck size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
                 Syllabus ({syllabusTotalTopics})
               </span>
-            </a>
+            </button>
           </div>
 
           <p className="metric-sub" style={{ margin: '0.55rem 0 0', fontSize: '0.82rem' }}>
