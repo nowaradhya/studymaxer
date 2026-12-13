@@ -18,6 +18,9 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ### App Shell — Overview Dashboard (Dark Mode)
 ![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
 
+### Log Session & Live Focus Timer (Dark Mode)
+![Study Maxer Log Session & Focus Timer](./docs/log-timer-desktop.png)
+
 ### Syllabus & Revision Readiness (Light Mode)
 ![Study Maxer Syllabus Light Mode](./docs/syllabus-light.png)
 
@@ -42,9 +45,9 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ## Core Features
 
 ### Mandatory Features (F1–F6)
-- **F1 — Log Study Sessions**: Record `date` (`YYYY-MM-DD`), `subject` (preset chips or custom input), `minutes` (> 0), and `confidence` (1–5) with strict inline validation rejecting blank fields, malformed or impossible calendar dates (e.g., `2026-02-30`), non-positive/NaN minutes, and out-of-range confidence ratings.
+- **F1 — Log Study Sessions & Focus Timer**: Record `date` (`YYYY-MM-DD`), `subject` (dynamic presets or custom input), `minutes` (> 0), and `confidence` (1–5) with strict inline validation, plus an integrated drift-free **Focus Timer** (`25m` / `45m` sprint countdown or `Stopwatch`) with 1-click **Use Time** auto-fill.
 - **F2 — Saved History (Newest First)**: Displays all recorded sessions sorted newest-first by session date and creation time, persisted automatically in `localStorage`.
-- **F3 — Edit & Delete**: Inline editing (with full validation) and 1-click deletion backed by a 6-second **Undo** toast; all dashboard metrics, charts, streaks, and alerts recalculate immediately.
+- **F3 — Edit, Delete & CSV Export**: Inline editing (with full validation), 1-click deletion backed by a 6-second **Undo** toast, and 1-click **Export CSV** download (`studymaxer-sessions-YYYY-MM-DD.csv`). All dashboard metrics, charts, streaks, and alerts recalculate immediately.
 - **F4 — Filter & Search**: Filter saved history by **subject**, **From / To date range**, and **search query** (matching subject, date, duration, or confidence level/label) with a quick **Clear filters** option.
 - **F5 — Weekly Goal & Dashboard**:
   - Editable **Weekly Study Hours Goal** (validated `> 0` and `<= 168` hours).

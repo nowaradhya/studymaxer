@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PlusCircle } from 'lucide-react';
+import { Pause, Play, PlusCircle, RotateCcw, Timer } from 'lucide-react';
 import type { ConfidenceLevel, ValidationErrors } from '../types/study';
 import { addDaysISO, getLocalISODate } from '../utils/dateUtils';
 import {
@@ -21,6 +21,14 @@ interface StudyEntryFormProps {
 }
 
 const DURATION_PRESETS = [25, 45, 60, 90];
+type TimerPresetMode = 'stopwatch' | 25 | 45;
+
+function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export function StudyEntryForm({
   subjectPresets = PRESET_SUBJECTS,
@@ -37,6 +45,15 @@ export function StudyEntryForm({
   const [confidence, setConfidence] = useState<number | null>(3);
   const [errors, setErrors] = useState<ValidationErrors>({});
 
+  // Drift-free Focus Sprint Timer state
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [timerMode, setTimerMode] = useState<TimerPresetMode>(25);
+  const [isRunning, setIsRunning] = useState(false);
+  const [accumulatedMs, setAccumulatedMs] = useState(0);
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  const startedAtRef = useRef<number | null>(null);
+  const [sprintDone, setSprintDone] = useState(false);
+
   const subjectInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -47,6 +64,64 @@ export function StudyEntryForm({
       onPrefillConsumed?.();
     }
   }, [prefillSubject, onPrefillConsumed]);
+
+  useEffect(() => {
+    if (!isRunning) return;
+    const id = window.setInterval(() => {
+      setTickNow(Date.now());
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [isRunning]);
+
+  const elapsedMs =
+    accumulatedMs + (isRunning && startedAtRef.current ? Math.max(0, tickNow - startedAtRef.current) : 0);
+  const elapsedSeconds = Math.floor(elapsedMs / 1000);
+  const targetSeconds = timerMode === 'stopwatch' ? 0 : timerMode * 60;
+  const remainingSeconds = timerMode === 'stopwatch' ? 0 : Math.max(0, targetSeconds - elapsedSeconds);
+
+  useEffect(() => {
+    if (isRunning && timerMode !== 'stopwatch' && elapsedSeconds >= targetSeconds) {
+      setIsRunning(false);
+      startedAtRef.current = null;
+      setAccumulatedMs(targetSeconds * 1000);
+      setSprintDone(true);
+      setMinutes(String(timerMode));
+      setErrors((p) => ({ ...p, minutes: undefined }));
+    }
+  }, [isRunning, timerMode, elapsedSeconds, targetSeconds]);
+
+  const handleToggleTimer = () => {
+    if (isRunning) {
+      if (startedAtRef.current) {
+        setAccumulatedMs((prev) => prev + Math.max(0, Date.now() - startedAtRef.current!));
+        startedAtRef.current = null;
+      }
+      setIsRunning(false);
+    } else {
+      setSprintDone(false);
+      const now = Date.now();
+      startedAtRef.current = now;
+      setTickNow(now);
+      setIsRunning(true);
+    }
+  };
+
+  const handleResetTimer = (nextMode: TimerPresetMode = timerMode) => {
+    setIsRunning(false);
+    startedAtRef.current = null;
+    setAccumulatedMs(0);
+    setSprintDone(false);
+    setTimerMode(nextMode);
+  };
+
+  const handleApplyElapsedMinutes = () => {
+    const computed = Math.max(1, Math.round(elapsedSeconds / 60));
+    setMinutes(String(computed));
+    setErrors((p) => ({ ...p, minutes: undefined }));
+    if (isRunning) {
+      handleToggleTimer();
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,7 +143,11 @@ export function StudyEntryForm({
     setConfidence(3);
     setDate(getLocalISODate());
     setErrors({});
+    handleResetTimer(timerMode);
   };
+
+  const displayClock =
+    timerMode === 'stopwatch' ? formatClock(elapsedSeconds) : formatClock(remainingSeconds);
 
   return (
     <section id="log-session" className="card" aria-label="Log a study session">
@@ -77,7 +156,69 @@ export function StudyEntryForm({
           <p className="card-eyebrow">New Session</p>
           <h2 className="card-title">Log Study Session</h2>
         </div>
+        <button
+          type="button"
+          className={`btn btn-sm ${timerOpen || isRunning ? 'btn-accent' : ''}`}
+          onClick={() => setTimerOpen((prev) => !prev)}
+          aria-expanded={timerOpen}
+          data-testid="focus-timer-toggle"
+        >
+          <Timer size={13} />
+          {isRunning ? displayClock : timerOpen ? 'Hide Timer' : 'Focus Timer'}
+        </button>
       </div>
+
+      {timerOpen && (
+        <div className="timer-strip animate-pop" data-testid="focus-timer-panel">
+          <div className="timer-strip-top">
+            <div className="segmented" role="group" aria-label="Timer preset">
+              {([25, 45, 'stopwatch'] as const).map((preset) => (
+                <button
+                  key={String(preset)}
+                  type="button"
+                  className={`segmented-btn ${timerMode === preset ? 'is-active' : ''}`}
+                  onClick={() => handleResetTimer(preset)}
+                >
+                  {preset === 'stopwatch' ? 'Stopwatch' : `${preset}m`}
+                </button>
+              ))}
+            </div>
+            <span className="timer-clock mono" data-testid="focus-timer-clock">
+              {displayClock}
+            </span>
+          </div>
+
+          <div className="timer-strip-actions">
+            <button type="button" className="btn btn-primary btn-sm" onClick={handleToggleTimer}>
+              {isRunning ? <Pause size={13} /> : <Play size={13} />}
+              {isRunning ? 'Pause' : elapsedSeconds > 0 ? 'Resume' : 'Start'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => handleResetTimer(timerMode)}
+              disabled={elapsedSeconds === 0 && !isRunning}
+              aria-label="Reset timer"
+            >
+              <RotateCcw size={13} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-accent btn-sm"
+              onClick={handleApplyElapsedMinutes}
+              disabled={elapsedSeconds === 0}
+            >
+              Use Time
+            </button>
+          </div>
+
+          {sprintDone && (
+            <span className="pill-tag pill-tag--lime mono" style={{ alignSelf: 'flex-start' }}>
+              Sprint complete — minutes filled below!
+            </span>
+          )}
+        </div>
+      )}
 
       <form className="form-stack" onSubmit={handleSubmit} noValidate>
         {/* Date */}

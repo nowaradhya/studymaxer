@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Check, Pencil, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { Check, Download, Pencil, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import type {
   ConfidenceLevel,
   StudyFilters,
   StudyLog,
   ValidationErrors,
 } from '../types/study';
-import { formatReadableDate } from '../utils/dateUtils';
-import { formatDuration } from '../utils/studyAnalytics';
+import { formatReadableDate, getLocalISODate } from '../utils/dateUtils';
+import { formatDuration, serializeLogsToCSV } from '../utils/studyAnalytics';
 import { CONFIDENCE_LABELS, validateStudyEntryInput } from '../utils/validation';
 
 interface StudyHistoryProps {
@@ -87,6 +87,20 @@ export function StudyHistory({
     setEditErrors({});
   };
 
+  const handleExportCSV = () => {
+    if (logs.length === 0) return;
+    const csv = serializeLogsToCSV(logs);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `studymaxer-sessions-${getLocalISODate()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section id="history" className="card" aria-label="Saved study session history">
       <div className="card-header">
@@ -94,9 +108,21 @@ export function StudyHistory({
           <p className="card-eyebrow">Newest First</p>
           <h2 className="card-title">Study History</h2>
         </div>
-        <span className="pill-tag mono">
-          {logs.length} / {totalCount}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span className="pill-tag mono">
+            {logs.length} / {totalCount}
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={handleExportCSV}
+            disabled={logs.length === 0}
+            title="Export visible sessions as CSV"
+          >
+            <Download size={13} />
+            Export
+          </button>
+        </div>
       </div>
 
       {/* F4: Filter & Search Controls */}

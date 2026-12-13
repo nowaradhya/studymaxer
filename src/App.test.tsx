@@ -162,6 +162,14 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.change(minutesInput, { target: { value: '120' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Study Session/i }));
 
+    // Also verify Focus Timer panel opens cleanly and switches presets
+    fireEvent.click(screen.getByTestId('focus-timer-toggle'));
+    const timerPanel = screen.getByTestId('focus-timer-panel');
+    expect(timerPanel).toBeInTheDocument();
+    expect(screen.getByTestId('focus-timer-clock')).toHaveTextContent('25:00');
+    fireEvent.click(within(timerPanel).getByRole('button', { name: /^45m$/ }));
+    expect(screen.getByTestId('focus-timer-clock')).toHaveTextContent('45:00');
+
     openView(/Overview/i);
     expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent('7h');
     expect(screen.getByTestId('weekly-progress-percent')).toHaveTextContent('70%');

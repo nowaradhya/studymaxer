@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookPlus, Check, Plus, Sparkles, X } from 'lucide-react';
+import { Check, Plus, Sparkles, X } from 'lucide-react';
 import type { StreamOption } from '../types/study';
 import {
   QUICK_STARTER_SUBJECTS,
@@ -260,25 +260,5 @@ export function SubjectPickerModal({
         </div>
       </div>
     </div>
-  );
-}
-
-export function SubjectManagerTrigger({
-  count,
-  onClick,
-}: {
-  count: number;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="btn btn-sm"
-      onClick={onClick}
-      title="Add or remove your subjects"
-    >
-      <BookPlus size={13} />
-      Subjects ({count})
-    </button>
   );
 }

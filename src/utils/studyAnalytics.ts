@@ -684,3 +684,26 @@ export function generateSmartAlerts(
 
   return alerts;
 }
+
+function escapeCSVCell(value: string): string {
+  const safe = value.replace(/"/g, '""');
+  return /[",\r\n]/.test(safe) ? `"${safe}"` : safe;
+}
+
+/**
+ * Serializes study logs to a clean, spreadsheet-safe CSV string.
+ */
+export function serializeLogsToCSV(logs: StudyLog[]): string {
+  const header = 'Date,Subject,Minutes,Duration,Confidence,ConfidenceLabel';
+  const rows = logs.map((log) =>
+    [
+      escapeCSVCell(log.date),
+      escapeCSVCell(log.subject),
+      String(log.minutes),
+      escapeCSVCell(formatDuration(log.minutes)),
+      String(log.confidence),
+      escapeCSVCell(CONFIDENCE_LABELS[log.confidence]),
+    ].join(','),
+  );
+  return [header, ...rows].join('\r\n');
+}

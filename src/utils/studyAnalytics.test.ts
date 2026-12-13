@@ -15,6 +15,7 @@ import {
   filterLogs,
   generateSmartAlerts,
   getWeakestSubject,
+  serializeLogsToCSV,
   sortLogsNewestFirst,
 } from './studyAnalytics';
 import {
@@ -372,5 +373,22 @@ describe('subjectCatalog track & stream resolver', () => {
     const unknown = resolveTrackSuggestions('Japanese JLPT N3');
     expect(unknown.kind).toBe('custom');
     expect(unknown.suggestedSubjects).toEqual([]);
+  });
+
+  it('serializes study logs cleanly to RFC-compliant CSV with escaping', () => {
+    const csv = serializeLogsToCSV([
+      {
+        id: '1',
+        date: TODAY,
+        subject: 'Maths, "Algebra"',
+        minutes: 90,
+        confidence: 4,
+        createdAt: 100,
+      },
+    ]);
+    const lines = csv.split('\r\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toBe('Date,Subject,Minutes,Duration,Confidence,ConfidenceLabel');
+    expect(lines[1]).toBe(`${TODAY},"Maths, ""Algebra""",90,1h 30m,4,Solid`);
   });
 });
