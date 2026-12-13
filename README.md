@@ -1,53 +1,75 @@
+<p align="center">
+  <img src="./public/logo.svg" alt="Study Maxer Logo" width="76" />
+</p>
+
 # Study Maxer — Smart Study Planner
 
-**Study Maxer** is a responsive, zero-backend, offline-first Progressive Web App (PWA) built to help students track daily study sessions, monitor rolling 7-day weekly study goals, spot low-confidence subjects, and stay consistent with dynamic smart alerts — all persisted locally in browser `localStorage` with zero passwords, zero external databases, and zero API keys.
+**Study Maxer** is a dark-first, minimalist, offline-ready Progressive Web App (PWA) built to help students track daily study sessions, monitor rolling 7-day study goals, identify low-confidence subjects, track confidence-weighted syllabus readiness, and calculate target-date burn rates—persisted 100% locally in browser `localStorage` with zero backend servers, zero passwords, and zero tracking.
 
-## Live Routes: Landing Page (`/`), Main App (`/app`), & Sample Demo (`/sample`)
-
-- **Landing Page (`/`)**: Minimalist dark-first entry with **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and build version + last-deployed metadata. Developed by [Aradhya](https://nowaradhya.vercel.app).
-- **Main App (`/app`)**: Opens with a lightweight **Name & Class** setup (no email, no password, no server account) and launches a multi-view App Shell (`Overview`, `Log Session`, `Syllabus`, `History`) stored in `localStorage`.
-- **Sample & Demo Walkthrough (`/sample` or `/demo`)**: Starts from the exact same **Name & Class** screen so you can walk through the entire onboarding flow from scratch, then automatically opens the App Shell pre-loaded with clearly labeled fictional sample study sessions, syllabus topics, and a milestone target. Use **Reset** in the sidebar/header anytime to replay from start to finish.
-- **One-Click Install & 100% Offline**: Click **Install App** (or use your browser's Add to Home Screen prompt) to install Study Maxer onto mobile or desktop and use it completely offline via Service Worker precaching.
+Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ---
 
-## Mandatory Features (F1–F6)
+## Screenshots
 
-- **F1 — Add an Entry**: Log `date` (`YYYY-MM-DD`), `subject` (quick presets or custom subject), `minutes` (> 0), and `confidence` (1–5). Strict inline validation rejects blank fields, malformed/impossible calendar dates (such as `2026-02-30`), zero/negative/NaN minutes, and out-of-range confidence values.
-- **F2 — Saved History (Newest First)**: Displays all study records sorted newest-first by session date and creation time, saved automatically in `localStorage` across refreshes and restarts.
-- **F3 — Edit & Delete**: Edit any saved session inline (with full validation) or delete any session with an instant 6-second **Undo** toast. All dashboard totals, charts, goal progress, and smart alerts recalculate immediately.
-- **F4 — Filter & Search**: Filter saved history by **subject**, **From / To date range**, and **search query** (matching subject, date, duration, or confidence level/label), with a quick **Clear filters** button.
-- **F5 — Goal & Dashboard**:
-  - Editable **Weekly Study Hours Goal** (validated > 0 and <= 168 hours).
-  - **Rolling Last 7 Days** total (`[today - 6 days, today]` using local calendar math).
-  - **Study Time per Subject** bar chart with an `All Time` / `Last 7 Days` toggle.
-  - **Weakest Subject** card highlighting the subject with the lowest recorded confidence (plus average/min confidence, session count, and quick sprint shortcut).
-  - Visual **Weekly Progress Bar** displaying percentage and hours remaining/completed.
+### Minimalist Landing Page (Dark Mode Default)
+![Study Maxer Landing Page](./docs/landing-desktop.png)
+
+### App Shell — Overview Dashboard (Dark Mode)
+![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
+
+### Syllabus & Revision Readiness (Light Mode)
+![Study Maxer Syllabus Light Mode](./docs/syllabus-light.png)
+
+### Mobile App View (`390×844`)
+![Study Maxer Mobile Overview](./docs/mobile-overview.png)
+
+---
+
+## Live Routes & Capabilities
+
+- **Landing Page (`/`)**: Minimalist dark-first entry featuring **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, a Dark/Light theme switcher, and live build version + last-deployed metadata.
+- **Main App (`/app`)**: Lightweight **Name & Class** setup (no email, no password, no external account) that launches a multi-view App Shell (**Overview**, **Log Session**, **Syllabus**, **History**) stored locally in `localStorage`.
+- **Demo & Sample Walkthrough (`/demo` or `/sample`)**: Opens the exact same **Name & Class** onboarding flow pre-seeded with fictional study sessions, syllabus chapters, and a milestone goal. Use **Reset** in the sidebar/header anytime to replay from start to finish.
+- **One-Click Install & 100% Offline**: Install directly onto mobile or desktop via the **Install** prompt and run completely offline via Workbox Service Worker precaching.
+- **Dark & Light Theme Toggle**: Defaults to obsidian Dark Mode (`data-theme="dark"`) with an instant Sun/Moon toggle persisted across sessions.
+
+---
+
+## Core Features
+
+### Mandatory Features (F1–F6)
+- **F1 — Log Study Sessions**: Record `date` (`YYYY-MM-DD`), `subject` (preset chips or custom input), `minutes` (> 0), and `confidence` (1–5) with strict inline validation rejecting blank fields, malformed or impossible calendar dates (e.g., `2026-02-30`), non-positive/NaN minutes, and out-of-range confidence ratings.
+- **F2 — Saved History (Newest First)**: Displays all recorded sessions sorted newest-first by session date and creation time, persisted automatically in `localStorage`.
+- **F3 — Edit & Delete**: Inline editing (with full validation) and 1-click deletion backed by a 6-second **Undo** toast; all dashboard metrics, charts, streaks, and alerts recalculate immediately.
+- **F4 — Filter & Search**: Filter saved history by **subject**, **From / To date range**, and **search query** (matching subject, date, duration, or confidence level/label) with a quick **Clear filters** option.
+- **F5 — Weekly Goal & Dashboard**:
+  - Editable **Weekly Study Hours Goal** (validated `> 0` and `<= 168` hours).
+  - **Rolling Last 7 Days** window (`[today - 6 days, today]` using local calendar math).
+  - **By Subject** horizontal bar chart (`All` / `7d` toggle) + **3D 7-Day Volume** pulse visualizer.
+  - **Weakest Subject** spotlight ranked by lowest recorded confidence with a 1-click revision shortcut.
+  - Visual **Weekly Goal Progress Bar** showing percentage and hours remaining/completed.
 - **F6 — Smart Alerts**:
-  - **Date-based inactivity detection** per subject (e.g., `"You haven’t studied Science for 3 days. Time to revise it!"`), clearing automatically as soon as a recent session is logged.
-  - **Weekly target pace** calculation from the rolling 7-day total (e.g., `"You’re 5 hours short of this week’s target."` or a goal-achieved celebration).
-  - **Low-confidence spotlight** when a subject's average confidence is `<= 2.5/5`.
-  - **Target-date burn rate & priority syllabus alerts** that recalculate live on every session or topic change.
+  - **Date-based subject inactivity detection** (e.g., `"You haven’t studied Science for 3 days. Time to revise it!"`), clearing automatically when a recent session is logged.
+  - **Weekly target shortfall / completion** calculated from the rolling 7-day window.
+  - **Low-confidence spotlight**, **target-date burn rate pacing**, and **high-priority syllabus revision alerts**.
+
+### Advanced Features
+- **Confidence-Weighted Syllabus & Revision Readiness Tracker**: Track chapters (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`, optional target date), view overall and per-subject readiness %, and surface **High-Priority Revision** topics automatically when status is `Needs Revision`, subject confidence is low (`<= 2`), a subject is unstudied (`>= 3` days), or a target date is due/overdue.
+- **Target-Date Burn Rate & Streak Engine**: Set an exam/milestone target date and total hours goal to compute required daily hours/minutes (`on_track`, `due_today`, `past_due`, `completed`), paired with **Current Streak** and **Best Streak** tracking.
 
 ---
 
-## Advanced Features
+## Local Development & Vercel Deployment
 
-- **Confidence-Weighted Syllabus & Revision Readiness Tracker**: Dedicated `Syllabus` view to manage topics (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`, optional target date), view per-subject and overall readiness %, and automatically surface **High-Priority Revision** topics linked to low logged confidence or subject inactivity.
-- **Target-Date Burn Rate, Streaks & 3D 7-Day Pulse**: Set a milestone target date and total study hours to see exact daily hours/minutes needed (`on_track`, `due_today`, `past_due`, `completed`), paired with **Current Streak**, **Best Streak**, and a minimalist **3D 7-Day Volume** visualizer.
-
----
-
-## How to Run Locally & Deploy
-
-### Local Development
+### Run Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-### Test & Production Build
+### Run Tests & Production Build
 
 ```bash
 npm test
@@ -56,34 +78,27 @@ npm run build
 
 ### Deploy on Vercel (Hobby Plan)
 
-1. Push the repository to a public GitHub repository.
-2. Import the repository into Vercel (`Framework Preset: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
-3. `vercel.json` is preconfigured with SPA rewrites so both `/` and `/sample` load cleanly without authentication or environment variables.
+1. Push the repository to GitHub (`main` branch).
+2. Import the project in Vercel (`Framework Preset: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
+3. [vercel.json](./vercel.json) routes `/`, `/app`, `/demo`, and `/sample` directly to `index.html` with zero environment variables or API keys required.
 
 ---
 
 ## Tools, Libraries & AI Disclosure
 
-| Category | Tool / Library | Purpose |
+| Category | Tool / Library / Runtime | Role in Project |
 | --- | --- | --- |
-| UI Framework | React 19 + TypeScript | Component architecture and strict type safety |
-| Build Tooling | Vite 6 | Fast development server and static production bundling |
-| Offline & Installability | `vite-plugin-pwa` (Workbox) | Web App Manifest and offline Service Worker precaching |
-| Icons | `lucide-react` | Crisp UI iconography and custom SVG/PNG Study Maxer emblem |
-| Testing | Vitest + Testing Library | Unit tests for date/analytics math and UI integration tests |
-| AI Coding Assistant | Antigravity AI Assistant | Assisted in architecture, UI styling, unit tests, and documentation |
+| AI Assistant & App Builder | **Antigravity (Google DeepMind)** powered by **Gemini** | Architecture, UI/UX design, TypeScript implementation, test authoring, responsive verification, and documentation |
+| UI Framework | **React 19** (`react`, `react-dom`) | Component-driven multi-view App Shell and reactive state management |
+| Language & Type Checking | **TypeScript 5.7** | Strict static typing across data models, validation, and analytics |
+| Build Tool & Dev Server | **Vite 6** (`vite`, `@vitejs/plugin-react`) | Fast local HMR, build-time version/timestamp injection, and production bundling |
+| Offline & PWA Tooling | **`vite-plugin-pwa`** & **Workbox** | Web App Manifest generation and offline Service Worker precaching |
+| Icons & Graphic Assets | **`lucide-react`**, **Python 3.12 + Pillow (`PIL`)** | Crisp vector UI icons and custom SVG/PNG/JPEG Study Maxer emblem generation |
+| Testing & DOM Harness | **Vitest 3**, **Testing Library** (`@testing-library/react`, `@testing-library/jest-dom`), **`jsdom`** | Automated unit tests for date/analytics math and full-app integration tests |
+| Version Control & Hosting | **Git**, **GitHub**, **Vercel** | Source control, CI/static hosting, and SPA deployment |
 
 ---
 
 ## Disclaimer
 
-This application is provided for **educational and demonstration purposes only**. Any data shown in `/sample` mode is purely fictional sample data. Study Maxer stores data locally in your browser and does not provide medical, psychological, health, academic grading, or financial advice.
-
----
-
-## Screenshots Placeholder
-
-> Replace these placeholders with verified screenshots after deployment:
->
-> - **Desktop View (`1280×800`)**: `![Study Maxer Desktop Dashboard](./docs/screenshot-desktop.png)`
-> - **Mobile View (`390×844`)**: `![Study Maxer Mobile View](./docs/screenshot-mobile.png)`
+This application is provided for **educational and demonstration purposes only**. Any data shown in `/demo` or `/sample` mode is purely fictional sample data. Study Maxer stores all user-entered data locally in browser `localStorage` and does not provide medical, psychological, academic grading, or financial advice.

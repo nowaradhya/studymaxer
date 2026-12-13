@@ -38,7 +38,7 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Theme, F1–F6)'
   it('renders minimalist Landing Page with version, Aradhya credit, Launch App (/app), and Try Demo (/demo)', () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: /Plan sharper\./i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Study\s*Sharper\./i })).toBeInTheDocument();
     expect(screen.getByTestId('build-version-badge')).toHaveTextContent(/v\d+\.\d+\.\d+/);
 
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });

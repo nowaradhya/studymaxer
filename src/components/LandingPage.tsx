@@ -19,6 +19,8 @@ interface LandingPageProps {
   onToggleTheme: () => void;
 }
 
+const ACCENT_BARS = [30, 54, 38, 72, 48, 86, 108];
+
 export function LandingPage({
   onOpenApp,
   onOpenDemo,
@@ -85,48 +87,51 @@ export function LandingPage({
       </header>
 
       <main className="landing-minimal-main">
-        <section className="landing-minimal-hero">
-          <span className="pill-tag pill-tag--lime mono">Offline PWA · Zero Passwords</span>
+        <section className="landing-editorial-grid">
+          <div className="landing-editorial-copy">
+            <span className="pill-tag pill-tag--lime mono">Offline · Zero Login</span>
 
-          <h1 className="landing-minimal-headline">
-            Plan sharper.
-            <br />
-            Revise what slips.
-          </h1>
+            <h1 className="landing-editorial-headline">
+              Study
+              <br />
+              <span className="hero-accent">Sharper.</span>
+            </h1>
 
-          <p className="landing-minimal-sub">
-            Minimalist smart study planner with 7-day rolling goals, confidence-weighted syllabus
-            readiness, daily burn rate, and smart alerts—saved locally in your browser.
-          </p>
+            <p className="landing-editorial-sub">
+              Track focus, spot weak topics, pace every deadline.
+            </p>
 
-          <div className="landing-minimal-actions">
-            <button
-              type="button"
-              className="btn btn-launch"
-              onClick={onOpenApp}
-            >
-              Launch App
-              <ArrowRight size={16} />
-            </button>
+            <div className="landing-editorial-actions">
+              <button type="button" className="btn btn-launch" onClick={onOpenApp}>
+                Launch App
+                <ArrowRight size={16} />
+              </button>
 
-            <button
-              type="button"
-              className="btn btn-outline-lg"
-              onClick={onOpenDemo}
-            >
-              <Play size={14} />
-              Try Demo
-            </button>
+              <button type="button" className="btn btn-outline-lg" onClick={onOpenDemo}>
+                <Play size={14} />
+                Try Demo
+              </button>
+            </div>
           </div>
 
-          <div className="landing-capability-strip mono" aria-label="Key capabilities">
-            <span>3D 7-Day Pulse</span>
-            <span>·</span>
-            <span>Weakest Subject</span>
-            <span>·</span>
-            <span>Syllabus Readiness</span>
-            <span>·</span>
-            <span>Burn Rate &amp; Streaks</span>
+          <div className="landing-visual-anchor" aria-hidden="true">
+            <div className="iso3d-stage landing-visual-stage">
+              {ACCENT_BARS.map((height, idx) => (
+                <div key={idx} className="iso3d-col">
+                  <div className="iso3d-bar-slot" style={{ height: '124px' }}>
+                    <div
+                      className={`iso3d-bar ${
+                        idx === ACCENT_BARS.length - 1 ? 'iso3d-bar--today' : 'iso3d-bar--active'
+                      }`}
+                      style={{ height: `${height}px` }}
+                    >
+                      <span className="iso3d-cap" />
+                      <span className="iso3d-side" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       </main>

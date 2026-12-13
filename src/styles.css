@@ -414,55 +414,80 @@ button {
 
 .landing-minimal-main {
   flex: 1;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  max-width: 1160px;
+  width: 100%;
+  margin: 0 auto;
   padding: 2.5rem 1.25rem;
 }
 
-.landing-minimal-hero {
-  max-width: 640px;
+.landing-editorial-grid {
   width: 100%;
-  text-align: center;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2.25rem;
+  align-items: center;
+}
+
+.landing-editorial-copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
+  text-align: left;
   gap: 1.15rem;
 }
 
-.landing-minimal-headline {
+.landing-editorial-headline {
   margin: 0;
-  font-size: clamp(2.25rem, 6.2vw, 3.85rem);
+  font-size: clamp(3rem, 9vw, 5.4rem);
   font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -0.045em;
+  line-height: 0.96;
+  letter-spacing: -0.055em;
 }
 
-.landing-minimal-sub {
+.hero-accent {
+  color: var(--lime);
+}
+
+[data-theme='light'] .hero-accent {
+  color: var(--cobalt);
+}
+
+.landing-editorial-sub {
   margin: 0;
-  font-size: clamp(0.95rem, 2vw, 1.08rem);
+  font-size: clamp(1rem, 2.2vw, 1.2rem);
   color: var(--ink-muted);
-  max-width: 48ch;
-  line-height: 1.55;
+  max-width: 38ch;
+  line-height: 1.45;
 }
 
-.landing-minimal-actions {
+.landing-editorial-actions {
   display: flex;
   align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
-  gap: 0.7rem;
+  gap: 0.75rem;
   margin-top: 0.25rem;
 }
 
-.landing-capability-strip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  font-size: 0.76rem;
-  color: var(--ink-muted);
-  margin-top: 0.5rem;
+.landing-visual-anchor {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .landing-editorial-grid {
+    grid-template-columns: 1.25fr 0.85fr;
+    gap: 3rem;
+  }
+
+  .landing-visual-anchor {
+    display: block;
+  }
+
+  .landing-visual-stage {
+    padding: 1.4rem 1.2rem 1rem;
+    box-shadow: var(--shadow-lg);
+  }
 }
 
 .landing-footer {
