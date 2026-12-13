@@ -132,4 +132,35 @@ describe('Study Maxer App Integration (/, /sample, F1–F6)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Undo/i }));
     expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(6);
   });
+
+  it('tracks syllabus readiness, target-date burn rate, and study streaks end-to-end', () => {
+    window.history.replaceState({}, '', '/sample');
+    render(<App />);
+    signInWithNameAndClass();
+
+    // Sample data has today + yesterday + 2d ago + 3d ago => 4-day active streak!
+    expect(screen.getByTestId('current-streak-value')).toHaveTextContent('4d');
+    expect(screen.getByTestId('best-streak-value')).toHaveTextContent('4d');
+
+    // Sample burn rate: 340m (~5.67h) logged toward 20h in 14 days
+    expect(screen.getByTestId('burn-rate-pace')).toHaveTextContent(/h\/day/);
+
+    // High-priority revision callout & syllabus topic creation
+    expect(screen.getByTestId('high-priority-revision-box')).toBeInTheDocument();
+    const initialList = screen.getByTestId('syllabus-list');
+    expect(within(initialList).getAllByRole('article')).toHaveLength(5);
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Topic/i }));
+    const syllabusForm = screen.getByRole('form', { name: /Add syllabus topic/i });
+    fireEvent.change(within(syllabusForm).getByLabelText(/^Subject$/i), {
+      target: { value: 'Maths' },
+    });
+    fireEvent.change(within(syllabusForm).getByLabelText(/Topic \/ Chapter/i), {
+      target: { value: 'Linear Algebra' },
+    });
+    fireEvent.click(within(syllabusForm).getByRole('button', { name: /Save Topic/i }));
+
+    expect(within(screen.getByTestId('syllabus-list')).getAllByRole('article')).toHaveLength(6);
+    expect(screen.getByText('Linear Algebra')).toBeInTheDocument();
+  });
 });

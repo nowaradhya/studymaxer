@@ -1,6 +1,12 @@
 export type ConfidenceLevel = 1 | 2 | 3 | 4 | 5;
 export type AppMode = 'main' | 'sample';
 
+export type SyllabusStatus =
+  | 'Not Started'
+  | 'In Progress'
+  | 'Needs Revision'
+  | 'Mastered';
+
 export interface StudentProfile {
   name: string;
   className: string;
@@ -16,6 +22,22 @@ export interface StudyLog {
   isSample?: boolean;
 }
 
+export interface SyllabusItem {
+  id: string;
+  subject: string;
+  topic: string;
+  status: SyllabusStatus;
+  targetDate?: string; // optional YYYY-MM-DD
+  createdAt: number;
+  updatedAt: number;
+  isSample?: boolean;
+}
+
+export interface TargetGoal {
+  targetDate: string; // YYYY-MM-DD or '' when unset
+  targetTotalHours: number; // positive finite number (> 0) or 0 when unset
+}
+
 export interface StudyEntryDraft {
   date: string;
   subject: string;
@@ -23,11 +45,25 @@ export interface StudyEntryDraft {
   confidence: number | null;
 }
 
+export interface SyllabusDraft {
+  subject: string;
+  topic: string;
+  status: SyllabusStatus;
+  targetDate: string;
+}
+
 export interface ValidationErrors {
   date?: string;
   subject?: string;
   minutes?: string;
   confidence?: string;
+}
+
+export interface SyllabusValidationErrors {
+  subject?: string;
+  topic?: string;
+  status?: string;
+  targetDate?: string;
 }
 
 export interface StudyFilters {
@@ -59,8 +95,62 @@ export interface WeeklyProgress {
   windowEndISO: string;
 }
 
+export interface SyllabusItemReadiness extends SyllabusItem {
+  readinessPercent: number;
+  subjectAverageConfidence: number | null;
+  subjectLastStudiedDate: string | null;
+  isHighPriorityRevision: boolean;
+  priorityReasons: string[];
+}
+
+export interface SubjectReadinessSummary {
+  subject: string;
+  totalTopics: number;
+  masteredCount: number;
+  highPriorityCount: number;
+  readinessPercent: number;
+  averageConfidence: number | null;
+}
+
+export interface SyllabusSummary {
+  overallReadinessPercent: number;
+  totalTopics: number;
+  masteredCount: number;
+  highPriorityTopics: SyllabusItemReadiness[];
+  itemsWithReadiness: SyllabusItemReadiness[];
+  perSubject: SubjectReadinessSummary[];
+}
+
+export interface BurnRateMetrics {
+  isConfigured: boolean;
+  targetDate: string;
+  targetTotalHours: number;
+  completedHours: number;
+  remainingHours: number;
+  daysRemaining: number;
+  requiredHoursPerDay: number | null;
+  requiredMinutesPerDay: number | null;
+  status: 'unset' | 'completed' | 'past_due' | 'due_today' | 'on_track';
+  summaryMessage: string;
+}
+
+export interface StreakMetrics {
+  currentStreak: number;
+  bestStreak: number;
+  studiedToday: boolean;
+  streakAtRisk: boolean;
+  lastStudyDate: string | null;
+  explanation: string;
+}
+
 export type AlertSeverity = 'warning' | 'info' | 'success';
-export type AlertCategory = 'inactivity' | 'goal' | 'confidence' | 'empty';
+export type AlertCategory =
+  | 'inactivity'
+  | 'goal'
+  | 'confidence'
+  | 'empty'
+  | 'burn_rate'
+  | 'syllabus';
 
 export interface SmartAlert {
   id: string;
@@ -76,4 +166,6 @@ export interface PersistedState {
   profile: StudentProfile | null;
   weeklyGoalHours: number;
   logs: StudyLog[];
+  syllabusItems: SyllabusItem[];
+  targetGoal: TargetGoal | null;
 }

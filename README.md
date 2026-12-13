@@ -26,6 +26,14 @@
   - **Date-based inactivity detection** per subject (e.g., `"You haven’t studied Science for 3 days. Time to revise it!"`), clearing automatically as soon as a recent session is logged.
   - **Weekly target pace** calculation from the rolling 7-day total (e.g., `"You’re 5 hours short of this week’s target."` or a goal-achieved celebration).
   - **Low-confidence spotlight** when a subject's average confidence is `<= 2.5/5`.
+  - **Target-date burn rate & priority syllabus alerts** that recalculate live on every session or topic change.
+
+---
+
+## Advanced Features
+
+- **Confidence-Weighted Syllabus & Revision Readiness Tracker**: Manage topics (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`, optional target date), view per-subject and overall readiness %, and automatically surface **High-Priority Revision** topics linked to low logged confidence or subject inactivity.
+- **Target-Date Burn Rate & Streak Engine**: Set a milestone target date and total study hours to see exact daily hours/minutes needed (`on_track`, `due_today`, `past_due`, `completed`), paired with **Current Streak** and **Best Streak** tracking.
 
 ---
 

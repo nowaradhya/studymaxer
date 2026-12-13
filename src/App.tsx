@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpenCheck,
   CheckCircle2,
   Download,
   History,
@@ -19,6 +20,7 @@ import { ProfileOnboarding } from './components/ProfileOnboarding';
 import { StudyEntryForm } from './components/StudyEntryForm';
 import { StudyHistory } from './components/StudyHistory';
 import { SubjectChart } from './components/SubjectChart';
+import { SyllabusTracker } from './components/SyllabusTracker';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import type {
   AppMode,
@@ -27,17 +29,25 @@ import type {
   StudentProfile,
   StudyFilters,
   StudyLog,
+  SyllabusItem,
+  SyllabusStatus,
+  TargetGoal,
 } from './types/study';
 import { getLocalISODate } from './utils/dateUtils';
 import {
   createInitialState,
   createSampleLogs,
+  createSampleSyllabusItems,
+  createSampleTargetGoal,
   DEFAULT_WEEKLY_GOAL_HOURS,
   loadPlannerState,
   savePlannerState,
 } from './utils/storage';
 import {
+  computeBurnRate,
+  computeStudyStreaks,
   computeSubjectStats,
+  computeSyllabusSummary,
   computeWeeklyProgress,
   filterLogs,
   formatDuration,
@@ -59,11 +69,11 @@ function getModeFromLocation(): AppMode {
   return window.location.pathname.startsWith('/sample') ? 'sample' : 'main';
 }
 
-function generateId(): string {
+function generateId(prefix = 'item'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `session-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function App() {
@@ -215,14 +225,44 @@ export function App() {
     [plannerState.logs, plannerState.weeklyGoalHours, todayISO],
   );
 
+  const syllabusSummary = useMemo(
+    () => computeSyllabusSummary(plannerState.syllabusItems, plannerState.logs, todayISO),
+    [plannerState.syllabusItems, plannerState.logs, todayISO],
+  );
+
+  const burnRate = useMemo(
+    () => computeBurnRate(plannerState.logs, plannerState.targetGoal, todayISO),
+    [plannerState.logs, plannerState.targetGoal, todayISO],
+  );
+
+  const streaks = useMemo(
+    () => computeStudyStreaks(plannerState.logs, todayISO),
+    [plannerState.logs, todayISO],
+  );
+
   const smartAlerts = useMemo(
-    () => generateSmartAlerts(plannerState.logs, plannerState.weeklyGoalHours, todayISO),
-    [plannerState.logs, plannerState.weeklyGoalHours, todayISO],
+    () =>
+      generateSmartAlerts(
+        plannerState.logs,
+        plannerState.weeklyGoalHours,
+        todayISO,
+        plannerState.targetGoal,
+        plannerState.syllabusItems,
+      ),
+    [
+      plannerState.logs,
+      plannerState.weeklyGoalHours,
+      todayISO,
+      plannerState.targetGoal,
+      plannerState.syllabusItems,
+    ],
   );
 
   const hasSampleData = useMemo(
-    () => plannerState.logs.some((l) => l.isSample),
-    [plannerState.logs],
+    () =>
+      plannerState.logs.some((l) => l.isSample) ||
+      plannerState.syllabusItems.some((s) => s.isSample),
+    [plannerState.logs, plannerState.syllabusItems],
   );
 
   const handleAddSession = useCallback(
@@ -233,7 +273,7 @@ export function App() {
       confidence: ConfidenceLevel;
     }) => {
       const newLog: StudyLog = {
-        id: generateId(),
+        id: generateId('session'),
         date: entry.date,
         subject: entry.subject,
         minutes: entry.minutes,
@@ -323,14 +363,117 @@ export function App() {
     [showToast],
   );
 
+  const handleUpdateTargetGoal = useCallback(
+    (goal: TargetGoal | null) => {
+      setPlannerState((prev) => ({
+        ...prev,
+        targetGoal: goal,
+      }));
+      showToast(
+        goal
+          ? `Milestone set: ${goal.targetTotalHours}h by ${goal.targetDate}`
+          : 'Target milestone cleared',
+      );
+    },
+    [showToast],
+  );
+
+  const handleAddTopic = useCallback(
+    (item: {
+      subject: string;
+      topic: string;
+      status: SyllabusStatus;
+      targetDate?: string;
+    }) => {
+      const now = Date.now();
+      const newTopic: SyllabusItem = {
+        id: generateId('topic'),
+        subject: item.subject,
+        topic: item.topic,
+        status: item.status,
+        targetDate: item.targetDate,
+        createdAt: now,
+        updatedAt: now,
+        isSample: false,
+      };
+      setPlannerState((prev) => ({
+        ...prev,
+        syllabusItems: [newTopic, ...prev.syllabusItems],
+      }));
+      showToast(`Added syllabus topic "${item.topic}"`);
+    },
+    [showToast],
+  );
+
+  const handleUpdateTopic = useCallback(
+    (
+      id: string,
+      updated: {
+        subject: string;
+        topic: string;
+        status: SyllabusStatus;
+        targetDate?: string;
+      },
+    ) => {
+      setPlannerState((prev) => ({
+        ...prev,
+        syllabusItems: prev.syllabusItems.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                subject: updated.subject,
+                topic: updated.topic,
+                status: updated.status,
+                targetDate: updated.targetDate,
+                updatedAt: Date.now(),
+                isSample: false,
+              }
+            : item,
+        ),
+      }));
+      showToast(`Updated "${updated.topic}"`);
+    },
+    [showToast],
+  );
+
+  const handleChangeTopicStatus = useCallback(
+    (id: string, status: SyllabusStatus) => {
+      setPlannerState((prev) => ({
+        ...prev,
+        syllabusItems: prev.syllabusItems.map((item) =>
+          item.id === id
+            ? { ...item, status, updatedAt: Date.now(), isSample: false }
+            : item,
+        ),
+      }));
+      showToast(`Marked topic as ${status}`);
+    },
+    [showToast],
+  );
+
+  const handleDeleteTopic = useCallback(
+    (id: string) => {
+      const target = plannerState.syllabusItems.find((i) => i.id === id);
+      if (!target) return;
+      setPlannerState((prev) => ({
+        ...prev,
+        syllabusItems: prev.syllabusItems.filter((i) => i.id !== id),
+      }));
+      showToast(`Removed topic "${target.topic}"`);
+    },
+    [plannerState.syllabusItems, showToast],
+  );
+
   const handleClearAll = useCallback(() => {
     setPlannerState((prev) => ({
       ...prev,
       hasInitialized: true,
       logs: [],
+      syllabusItems: [],
+      targetGoal: null,
     }));
     setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
-    showToast('Cleared all study sessions');
+    showToast('Cleared all study data');
   }, [showToast]);
 
   const handleLoadSampleSessions = useCallback(() => {
@@ -340,9 +483,11 @@ export function App() {
       hasInitialized: true,
       weeklyGoalHours: DEFAULT_WEEKLY_GOAL_HOURS,
       logs: createSampleLogs(freshToday),
+      syllabusItems: createSampleSyllabusItems(freshToday),
+      targetGoal: createSampleTargetGoal(freshToday),
     }));
     setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
-    showToast('Loaded fictional sample sessions');
+    showToast('Loaded fictional sample sessions & syllabus');
   }, [showToast]);
 
   const handleQuickLogSubject = useCallback((subject: string) => {
@@ -450,7 +595,11 @@ export function App() {
             </a>
             <a href="#log-session" className="btn btn-ghost btn-sm">
               <PlusCircle size={14} />
-              Log Session
+              Log
+            </a>
+            <a href="#syllabus" className="btn btn-ghost btn-sm">
+              <BookOpenCheck size={14} />
+              Syllabus
             </a>
             <a href="#history" className="btn btn-ghost btn-sm">
               <History size={14} />
@@ -506,12 +655,14 @@ export function App() {
               </>
             )}
 
-            {plannerState.logs.length > 0 && (
+            {(plannerState.logs.length > 0 ||
+              plannerState.syllabusItems.length > 0 ||
+              plannerState.targetGoal !== null) && (
               <button
                 type="button"
                 className="btn btn-danger btn-sm"
                 onClick={handleClearAll}
-                title="Remove all stored study sessions"
+                title="Remove all stored study sessions and syllabus topics"
               >
                 <Trash2 size={13} />
                 Clear
@@ -537,8 +688,8 @@ export function App() {
             <div className="demo-banner-text">
               <Sparkles size={16} />
               <span>
-                <strong>Sample Mode (/sample):</strong> Exploring with fictional demo sessions.
-                Switch to Main App (/) anytime for your own blank planner.
+                <strong>Sample Mode (/sample):</strong> Exploring with fictional demo sessions &amp;
+                syllabus. Switch to Main App (/) anytime for your own blank planner.
               </span>
             </div>
             <div className="demo-banner-actions">
@@ -546,7 +697,7 @@ export function App() {
                 Reload Sample Data
               </button>
               <button type="button" className="btn btn-sm" onClick={handleClearAll}>
-                Clear Sessions
+                Clear Data
               </button>
             </div>
           </div>
@@ -556,7 +707,12 @@ export function App() {
           weeklyProgress={weeklyProgress}
           weakestSubject={weakestSubject}
           alerts={smartAlerts}
+          burnRate={burnRate}
+          streaks={streaks}
+          syllabusReadinessPercent={syllabusSummary.overallReadinessPercent}
+          syllabusTotalTopics={syllabusSummary.totalTopics}
           onUpdateGoal={handleUpdateGoal}
+          onUpdateTargetGoal={handleUpdateTargetGoal}
           onQuickLogSubject={handleQuickLogSubject}
         />
 
@@ -570,15 +726,26 @@ export function App() {
             <SubjectChart subjectStats={subjectStats} />
           </div>
 
-          <StudyHistory
-            logs={filteredLogs}
-            totalCount={plannerState.logs.length}
-            availableSubjects={availableSubjects}
-            filters={filters}
-            onFiltersChange={setFilters}
-            onUpdateSession={handleUpdateSession}
-            onDeleteSession={handleDeleteSession}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            <SyllabusTracker
+              summary={syllabusSummary}
+              onAddTopic={handleAddTopic}
+              onUpdateTopic={handleUpdateTopic}
+              onChangeTopicStatus={handleChangeTopicStatus}
+              onDeleteTopic={handleDeleteTopic}
+              onQuickReviseSubject={handleQuickLogSubject}
+            />
+
+            <StudyHistory
+              logs={filteredLogs}
+              totalCount={plannerState.logs.length}
+              availableSubjects={availableSubjects}
+              filters={filters}
+              onFiltersChange={setFilters}
+              onUpdateSession={handleUpdateSession}
+              onDeleteSession={handleDeleteSession}
+            />
+          </div>
         </div>
       </main>
 
@@ -591,6 +758,10 @@ export function App() {
         <a href="#log-session" className="mobile-nav-link is-active">
           <PlusCircle size={14} />
           Log
+        </a>
+        <a href="#syllabus" className="mobile-nav-link">
+          <BookOpenCheck size={14} />
+          Syllabus
         </a>
         <a href="#history" className="mobile-nav-link">
           <History size={14} />

@@ -1,22 +1,39 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
+  Award,
+  BookOpenCheck,
+  CalendarClock,
   CheckCircle2,
   Flame,
   Info,
   Pencil,
   Target,
+  Trash2,
   Zap,
 } from 'lucide-react';
-import type { SmartAlert, SubjectStats, WeeklyProgress } from '../types/study';
+import type {
+  BurnRateMetrics,
+  SmartAlert,
+  StreakMetrics,
+  SubjectStats,
+  TargetGoal,
+  WeeklyProgress,
+} from '../types/study';
+import { addDaysISO, getLocalISODate } from '../utils/dateUtils';
 import { formatDuration, formatHoursLabel } from '../utils/studyAnalytics';
-import { validateWeeklyGoalInput } from '../utils/validation';
+import { validateTargetGoalInput, validateWeeklyGoalInput } from '../utils/validation';
 
 interface DashboardOverviewProps {
   weeklyProgress: WeeklyProgress;
   weakestSubject: SubjectStats | null;
   alerts: SmartAlert[];
+  burnRate: BurnRateMetrics;
+  streaks: StreakMetrics;
+  syllabusReadinessPercent: number;
+  syllabusTotalTopics: number;
   onUpdateGoal: (newGoalHours: number) => void;
+  onUpdateTargetGoal: (goal: TargetGoal | null) => void;
   onQuickLogSubject: (subject: string) => void;
 }
 
@@ -24,12 +41,29 @@ export function DashboardOverview({
   weeklyProgress,
   weakestSubject,
   alerts,
+  burnRate,
+  streaks,
+  syllabusReadinessPercent,
+  syllabusTotalTopics,
   onUpdateGoal,
+  onUpdateTargetGoal,
   onQuickLogSubject,
 }: DashboardOverviewProps) {
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState(String(weeklyProgress.goalHours));
   const [goalError, setGoalError] = useState<string | undefined>();
+
+  const [isEditingTarget, setIsEditingTarget] = useState(false);
+  const [targetDateDraft, setTargetDateDraft] = useState(
+    burnRate.targetDate || addDaysISO(getLocalISODate(), 14),
+  );
+  const [targetHoursDraft, setTargetHoursDraft] = useState(
+    burnRate.targetTotalHours > 0 ? String(burnRate.targetTotalHours) : '20',
+  );
+  const [targetErrors, setTargetErrors] = useState<{
+    targetDate?: string;
+    targetTotalHours?: string;
+  }>({});
 
   const startEditGoal = () => {
     setGoalDraft(String(weeklyProgress.goalHours));
@@ -49,199 +83,434 @@ export function DashboardOverview({
     setGoalError(undefined);
   };
 
+  const startEditTarget = () => {
+    setTargetDateDraft(burnRate.targetDate || addDaysISO(getLocalISODate(), 14));
+    setTargetHoursDraft(burnRate.targetTotalHours > 0 ? String(burnRate.targetTotalHours) : '20');
+    setTargetErrors({});
+    setIsEditingTarget(true);
+  };
+
+  const handleSaveTarget = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = validateTargetGoalInput(targetDateDraft, targetHoursDraft);
+    if (!res.isValid || !res.parsed) {
+      setTargetErrors(res.errors);
+      return;
+    }
+    onUpdateTargetGoal(res.parsed);
+    setIsEditingTarget(false);
+    setTargetErrors({});
+  };
+
   const isGoalMet = weeklyProgress.remainingHours === 0;
 
   return (
-    <section id="dashboard" aria-label="Study dashboard overview" className="kpi-grid">
-      {/* KPI 1 & 4: Rolling 7-Day Total & Weekly Goal Progress */}
-      <article className="card">
-        <div className="card-header">
-          <div>
-            <p className="card-eyebrow">Rolling Last 7 Days</p>
-            <h2 className="card-title">Weekly Sprint Pace</h2>
-          </div>
-          {!isEditingGoal && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={startEditGoal}
-              aria-label="Edit weekly study hours goal"
-            >
-              <Pencil size={13} />
-              Edit Goal
-            </button>
-          )}
-        </div>
-
-        <div className="metric-hero">
-          <span className="metric-value mono" data-testid="weekly-hours-total">
-            {formatDuration(weeklyProgress.totalMinutesLast7Days)}
-          </span>
-          <span className="metric-sub mono">
-            ({weeklyProgress.totalHoursLast7Days.toFixed(1)}h across{' '}
-            {weeklyProgress.sessionsLast7Days}{' '}
-            {weeklyProgress.sessionsLast7Days === 1 ? 'session' : 'sessions'})
-          </span>
-        </div>
-
-        <div className="progress-wrap">
-          <div className="progress-meta">
-            <span className="mono">
-              {weeklyProgress.totalHoursLast7Days.toFixed(1)}h / {weeklyProgress.goalHours}h goal
-            </span>
-            <span
-              className={`pill-tag mono ${isGoalMet ? 'pill-tag--lime' : 'pill-tag--cobalt'}`}
-              data-testid="weekly-progress-percent"
-            >
-              <Target size={12} />
-              {weeklyProgress.percentComplete}%
-            </span>
-          </div>
-          <div
-            className="progress-track"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={weeklyProgress.clampedPercent}
-            aria-label="Weekly study hours goal progress"
-          >
-            <div
-              className={`progress-fill ${isGoalMet ? 'progress-fill--complete' : ''}`}
-              style={{ width: `${weeklyProgress.clampedPercent}%` }}
-            />
-          </div>
-          <p className="metric-sub" style={{ margin: '0.45rem 0 0', fontSize: '0.78rem' }}>
-            {isGoalMet
-              ? 'Target achieved for this 7-day rolling window!'
-              : `${formatHoursLabel(weeklyProgress.remainingHours)} remaining (${weeklyProgress.windowStartISO} to ${weeklyProgress.windowEndISO})`}
-          </p>
-        </div>
-
-        {isEditingGoal && (
-          <form className="goal-editor" onSubmit={handleSaveGoal} noValidate>
-            <label htmlFor="weekly-goal-input" className="field-label">
-              Weekly target (hours / 7 days)
-            </label>
-            <div className="goal-editor-row">
-              <input
-                id="weekly-goal-input"
-                type="number"
-                step="0.5"
-                min="0.5"
-                max="168"
-                className={`input goal-input mono ${goalError ? 'input--error' : ''}`}
-                value={goalDraft}
-                onChange={(e) => {
-                  setGoalDraft(e.target.value);
-                  setGoalError(undefined);
-                }}
-              />
-              <button type="submit" className="btn btn-primary btn-sm">
-                Save
-              </button>
+    <section id="dashboard" aria-label="Study dashboard overview" className="dashboard-stack">
+      <div className="kpi-grid">
+        {/* KPI 1 & 4: Rolling 7-Day Total & Weekly Goal Progress */}
+        <article className="card">
+          <div className="card-header">
+            <div>
+              <p className="card-eyebrow">Rolling Last 7 Days</p>
+              <h2 className="card-title">Weekly Sprint Pace</h2>
+            </div>
+            {!isEditingGoal && (
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => {
-                  setIsEditingGoal(false);
-                  setGoalError(undefined);
-                }}
+                onClick={startEditGoal}
+                aria-label="Edit weekly study hours goal"
               >
-                Cancel
+                <Pencil size={13} />
+                Edit Goal
               </button>
-            </div>
-            {goalError && (
-              <span className="field-error" role="alert">
-                {goalError}
-              </span>
             )}
-          </form>
-        )}
-      </article>
-
-      {/* KPI 3: Weakest Subject Spotlight */}
-      <article className="card">
-        <div className="card-header">
-          <div>
-            <p className="card-eyebrow">Confidence Check</p>
-            <h2 className="card-title">Weakest Subject</h2>
           </div>
-          <span className="pill-tag pill-tag--coral">
-            <Flame size={12} />
-            Needs Focus
-          </span>
-        </div>
 
-        {weakestSubject ? (
-          <div className="weakest-box">
-            <div className="weakest-subject-name" data-testid="weakest-subject-name">
-              {weakestSubject.subject}
-            </div>
-            <div className="weakest-stats-row">
-              <span className="pill-tag pill-tag--coral mono">
-                Avg {weakestSubject.averageConfidence.toFixed(1)}/5
+          <div className="metric-hero">
+            <span className="metric-value mono" data-testid="weekly-hours-total">
+              {formatDuration(weeklyProgress.totalMinutesLast7Days)}
+            </span>
+            <span className="metric-sub mono">
+              ({weeklyProgress.totalHoursLast7Days.toFixed(1)}h across{' '}
+              {weeklyProgress.sessionsLast7Days}{' '}
+              {weeklyProgress.sessionsLast7Days === 1 ? 'session' : 'sessions'})
+            </span>
+          </div>
+
+          <div className="progress-wrap">
+            <div className="progress-meta">
+              <span className="mono">
+                {weeklyProgress.totalHoursLast7Days.toFixed(1)}h / {weeklyProgress.goalHours}h goal
               </span>
-              <span className="pill-tag mono">
-                Min {weakestSubject.lowestConfidence}/5
-              </span>
-              <span className="pill-tag mono">
-                {weakestSubject.sessionCount}{' '}
-                {weakestSubject.sessionCount === 1 ? 'session' : 'sessions'}
-              </span>
-            </div>
-            <p className="metric-sub" style={{ margin: 0, fontSize: '0.82rem' }}>
-              Total logged: <strong className="mono">{formatDuration(weakestSubject.totalMinutes)}</strong>
-              {' · '}Last studied <span className="mono">{weakestSubject.latestDate}</span>
-            </p>
-            <div>
-              <button
-                type="button"
-                className="btn btn-accent btn-sm"
-                onClick={() => onQuickLogSubject(weakestSubject.subject)}
+              <span
+                className={`pill-tag mono ${isGoalMet ? 'pill-tag--lime' : 'pill-tag--cobalt'}`}
+                data-testid="weekly-progress-percent"
               >
-                <Zap size={13} />
-                Log {weakestSubject.subject} sprint
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="empty-state" style={{ padding: '1.1rem' }}>
-            <p style={{ margin: 0, fontSize: '0.86rem', fontWeight: 600 }}>
-              No sessions recorded yet
-            </p>
-            <p className="metric-sub" style={{ margin: 0, fontSize: '0.78rem' }}>
-              Log a study session to identify which subject needs reinforcement.
-            </p>
-          </div>
-        )}
-      </article>
-
-      {/* F6: Smart Alerts Radar */}
-      <article className="card" aria-live="polite">
-        <div className="card-header">
-          <div>
-            <p className="card-eyebrow">Dynamic Signals</p>
-            <h2 className="card-title">Smart Alerts</h2>
-          </div>
-          <span className="pill-tag mono">{alerts.length} active</span>
-        </div>
-
-        <div className="alerts-list" data-testid="smart-alerts-list">
-          {alerts.map((alert) => (
-            <div key={alert.id} className={`alert-item alert-item--${alert.severity}`}>
-              <span className="alert-icon" aria-hidden="true">
-                {alert.severity === 'warning' && <AlertTriangle size={16} />}
-                {alert.severity === 'info' && <Info size={16} />}
-                {alert.severity === 'success' && <CheckCircle2 size={16} />}
+                <Target size={12} />
+                {weeklyProgress.percentComplete}%
               </span>
+            </div>
+            <div
+              className="progress-track"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={weeklyProgress.clampedPercent}
+              aria-label="Weekly study hours goal progress"
+            >
+              <div
+                className={`progress-fill ${isGoalMet ? 'progress-fill--complete' : ''}`}
+                style={{ width: `${weeklyProgress.clampedPercent}%` }}
+              />
+            </div>
+            <p className="metric-sub" style={{ margin: '0.45rem 0 0', fontSize: '0.78rem' }}>
+              {isGoalMet
+                ? 'Target achieved for this 7-day rolling window!'
+                : `${formatHoursLabel(weeklyProgress.remainingHours)} remaining (${weeklyProgress.windowStartISO} to ${weeklyProgress.windowEndISO})`}
+            </p>
+          </div>
+
+          {isEditingGoal && (
+            <form className="goal-editor" onSubmit={handleSaveGoal} noValidate>
+              <label htmlFor="weekly-goal-input" className="field-label">
+                Weekly target (hours / 7 days)
+              </label>
+              <div className="goal-editor-row">
+                <input
+                  id="weekly-goal-input"
+                  type="number"
+                  step="0.5"
+                  min="0.5"
+                  max="168"
+                  className={`input goal-input mono ${goalError ? 'input--error' : ''}`}
+                  value={goalDraft}
+                  onChange={(e) => {
+                    setGoalDraft(e.target.value);
+                    setGoalError(undefined);
+                  }}
+                />
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Save
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setIsEditingGoal(false);
+                    setGoalError(undefined);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+              {goalError && (
+                <span className="field-error" role="alert">
+                  {goalError}
+                </span>
+              )}
+            </form>
+          )}
+        </article>
+
+        {/* KPI 3: Weakest Subject Spotlight */}
+        <article className="card">
+          <div className="card-header">
+            <div>
+              <p className="card-eyebrow">Confidence Check</p>
+              <h2 className="card-title">Weakest Subject</h2>
+            </div>
+            <span className="pill-tag pill-tag--coral">
+              <Flame size={12} />
+              Needs Focus
+            </span>
+          </div>
+
+          {weakestSubject ? (
+            <div className="weakest-box">
+              <div className="weakest-subject-name" data-testid="weakest-subject-name">
+                {weakestSubject.subject}
+              </div>
+              <div className="weakest-stats-row">
+                <span className="pill-tag pill-tag--coral mono">
+                  Avg {weakestSubject.averageConfidence.toFixed(1)}/5
+                </span>
+                <span className="pill-tag mono">
+                  Min {weakestSubject.lowestConfidence}/5
+                </span>
+                <span className="pill-tag mono">
+                  {weakestSubject.sessionCount}{' '}
+                  {weakestSubject.sessionCount === 1 ? 'session' : 'sessions'}
+                </span>
+              </div>
+              <p className="metric-sub" style={{ margin: 0, fontSize: '0.82rem' }}>
+                Total logged:{' '}
+                <strong className="mono">{formatDuration(weakestSubject.totalMinutes)}</strong>
+                {' · '}Last studied <span className="mono">{weakestSubject.latestDate}</span>
+              </p>
               <div>
-                <div className="alert-title">{alert.title}</div>
-                <div>{alert.message}</div>
+                <button
+                  type="button"
+                  className="btn btn-accent btn-sm"
+                  onClick={() => onQuickLogSubject(weakestSubject.subject)}
+                >
+                  <Zap size={13} />
+                  Log {weakestSubject.subject} sprint
+                </button>
               </div>
             </div>
-          ))}
-        </div>
-      </article>
+          ) : (
+            <div className="empty-state" style={{ padding: '1.1rem' }}>
+              <p style={{ margin: 0, fontSize: '0.86rem', fontWeight: 600 }}>
+                No sessions recorded yet
+              </p>
+              <p className="metric-sub" style={{ margin: 0, fontSize: '0.78rem' }}>
+                Log a study session to identify which subject needs reinforcement.
+              </p>
+            </div>
+          )}
+        </article>
+
+        {/* F6: Smart Alerts Radar */}
+        <article className="card" aria-live="polite">
+          <div className="card-header">
+            <div>
+              <p className="card-eyebrow">Dynamic Signals</p>
+              <h2 className="card-title">Smart Alerts</h2>
+            </div>
+            <span className="pill-tag mono">{alerts.length} active</span>
+          </div>
+
+          <div className="alerts-list" data-testid="smart-alerts-list">
+            {alerts.map((alert) => (
+              <div key={alert.id} className={`alert-item alert-item--${alert.severity}`}>
+                <span className="alert-icon" aria-hidden="true">
+                  {alert.severity === 'warning' && <AlertTriangle size={16} />}
+                  {alert.severity === 'info' && <Info size={16} />}
+                  {alert.severity === 'success' && <CheckCircle2 size={16} />}
+                </span>
+                <div>
+                  <div className="alert-title">{alert.title}</div>
+                  <div>{alert.message}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </article>
+      </div>
+
+      {/* Feature 2: Target-Date Burn Rate & Study Streak Engine */}
+      <div className="pacing-grid">
+        {/* Target-Date Burn Rate Card */}
+        <article className="card" aria-label="Target-date burn rate planner">
+          <div className="card-header">
+            <div>
+              <p className="card-eyebrow">Milestone Pacing</p>
+              <h2 className="card-title">Target-Date Burn Rate</h2>
+            </div>
+            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+              {burnRate.isConfigured && !isEditingTarget && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => onUpdateTargetGoal(null)}
+                  aria-label="Clear target milestone"
+                  title="Remove target date milestone"
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
+              {!isEditingTarget && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={startEditTarget}
+                  aria-label="Edit target date milestone"
+                >
+                  <CalendarClock size={13} />
+                  {burnRate.isConfigured ? 'Edit Target' : 'Set Target'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {burnRate.isConfigured ? (
+            <div>
+              <div className="metric-hero">
+                <span className="metric-value mono" data-testid="burn-rate-pace">
+                  {burnRate.status === 'completed'
+                    ? 'Done!'
+                    : burnRate.status === 'past_due'
+                      ? 'Past Due'
+                      : `${(burnRate.requiredHoursPerDay ?? 0).toFixed(1)}h/day`}
+                </span>
+                {burnRate.requiredMinutesPerDay !== null && burnRate.status !== 'completed' && (
+                  <span className="pill-tag pill-tag--cobalt mono">
+                    {formatDuration(burnRate.requiredMinutesPerDay)}/day
+                  </span>
+                )}
+                {burnRate.status === 'completed' && (
+                  <span className="pill-tag pill-tag--lime mono">Milestone Hit</span>
+                )}
+              </div>
+
+              <div className="weakest-stats-row" style={{ marginTop: '0.55rem' }}>
+                <span className="pill-tag mono">Target: {burnRate.targetDate}</span>
+                <span className="pill-tag mono">
+                  {burnRate.completedHours.toFixed(1)}h / {burnRate.targetTotalHours}h
+                </span>
+                {burnRate.daysRemaining >= 0 && (
+                  <span className="pill-tag mono">
+                    {burnRate.daysRemaining === 0
+                      ? 'Due today'
+                      : `${burnRate.daysRemaining}d left`}
+                  </span>
+                )}
+              </div>
+
+              <p className="metric-sub" style={{ margin: '0.5rem 0 0', fontSize: '0.82rem' }}>
+                {burnRate.summaryMessage}
+              </p>
+            </div>
+          ) : (
+            <p className="metric-sub" style={{ margin: 0, fontSize: '0.85rem' }}>
+              {burnRate.summaryMessage}
+            </p>
+          )}
+
+          {isEditingTarget && (
+            <form className="goal-editor" onSubmit={handleSaveTarget} noValidate>
+              <div className="edit-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <div className="field">
+                  <label htmlFor="target-goal-date" className="field-label">
+                    Target Date
+                  </label>
+                  <input
+                    id="target-goal-date"
+                    type="date"
+                    className={`input mono ${targetErrors.targetDate ? 'input--error' : ''}`}
+                    value={targetDateDraft}
+                    onChange={(e) => {
+                      setTargetDateDraft(e.target.value);
+                      setTargetErrors((p) => ({ ...p, targetDate: undefined }));
+                    }}
+                  />
+                  {targetErrors.targetDate && (
+                    <span className="field-error" role="alert">
+                      {targetErrors.targetDate}
+                    </span>
+                  )}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="target-goal-hours" className="field-label">
+                    Total Hours Goal
+                  </label>
+                  <input
+                    id="target-goal-hours"
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    max="2000"
+                    className={`input mono ${targetErrors.targetTotalHours ? 'input--error' : ''}`}
+                    value={targetHoursDraft}
+                    onChange={(e) => {
+                      setTargetHoursDraft(e.target.value);
+                      setTargetErrors((p) => ({ ...p, targetTotalHours: undefined }));
+                    }}
+                  />
+                  {targetErrors.targetTotalHours && (
+                    <span className="field-error" role="alert">
+                      {targetErrors.targetTotalHours}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.45rem', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setIsEditingTarget(false);
+                    setTargetErrors({});
+                  }}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Save Milestone
+                </button>
+              </div>
+            </form>
+          )}
+        </article>
+
+        {/* Study Streak & Syllabus Snapshot Card */}
+        <article className="card" aria-label="Study streak tracker">
+          <div className="card-header">
+            <div>
+              <p className="card-eyebrow">Consistency Engine</p>
+              <h2 className="card-title">Study Streak</h2>
+            </div>
+            <span
+              className={`pill-tag mono ${
+                streaks.studiedToday
+                  ? 'pill-tag--lime'
+                  : streaks.streakAtRisk
+                    ? 'pill-tag--amber'
+                    : ''
+              }`}
+            >
+              <Flame size={12} />
+              {streaks.studiedToday
+                ? 'Active Today'
+                : streaks.streakAtRisk
+                  ? 'Log Today'
+                  : 'Ready'}
+            </span>
+          </div>
+
+          <div className="streak-row">
+            <div className="streak-stat">
+              <span className="metric-value mono" data-testid="current-streak-value">
+                {streaks.currentStreak}d
+              </span>
+              <span className="metric-sub" style={{ fontSize: '0.78rem' }}>
+                Current Streak
+              </span>
+            </div>
+
+            <div className="streak-divider" aria-hidden="true" />
+
+            <div className="streak-stat">
+              <span className="metric-value mono" data-testid="best-streak-value">
+                {streaks.bestStreak}d
+              </span>
+              <span className="metric-sub" style={{ fontSize: '0.78rem' }}>
+                <Award size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                Best Streak
+              </span>
+            </div>
+
+            <div className="streak-divider" aria-hidden="true" />
+
+            <a href="#syllabus" className="streak-stat streak-link">
+              <span className="metric-value mono" style={{ fontSize: '1.55rem' }}>
+                {syllabusReadinessPercent}%
+              </span>
+              <span className="metric-sub" style={{ fontSize: '0.78rem' }}>
+                <BookOpenCheck size={12} style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                Syllabus ({syllabusTotalTopics})
+              </span>
+            </a>
+          </div>
+
+          <p className="metric-sub" style={{ margin: '0.55rem 0 0', fontSize: '0.82rem' }}>
+            {streaks.explanation}
+          </p>
+        </article>
+      </div>
     </section>
   );
 }

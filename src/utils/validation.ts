@@ -1,5 +1,19 @@
-import type { ConfidenceLevel, StudyEntryDraft, ValidationErrors } from '../types/study';
+import type {
+  ConfidenceLevel,
+  StudyEntryDraft,
+  SyllabusDraft,
+  SyllabusStatus,
+  SyllabusValidationErrors,
+  ValidationErrors,
+} from '../types/study';
 import { isValidISODate } from './dateUtils';
+
+export const SYLLABUS_STATUSES: readonly SyllabusStatus[] = [
+  'Not Started',
+  'In Progress',
+  'Needs Revision',
+  'Mastered',
+] as const;
 
 export const PRESET_SUBJECTS = [
   'Maths',
@@ -130,5 +144,94 @@ export function validateProfileInput(rawName: string, rawClass: string): {
     isValid: true,
     errors,
     parsed: { name, className },
+  };
+}
+
+export function validateSyllabusItemInput(draft: SyllabusDraft): {
+  isValid: boolean;
+  errors: SyllabusValidationErrors;
+  parsed?: {
+    subject: string;
+    topic: string;
+    status: SyllabusStatus;
+    targetDate?: string;
+  };
+} {
+  const errors: SyllabusValidationErrors = {};
+  const subject = normalizeSubject(draft.subject);
+  const topic = normalizeSubject(draft.topic);
+  const targetDate = draft.targetDate.trim();
+
+  if (!subject) {
+    errors.subject = 'Please select or enter a subject.';
+  } else if (subject.length > 60) {
+    errors.subject = 'Subject must be 60 characters or fewer.';
+  }
+
+  if (!topic) {
+    errors.topic = 'Please enter a topic or chapter name.';
+  } else if (topic.length > 100) {
+    errors.topic = 'Topic name must be 100 characters or fewer.';
+  }
+
+  if (!SYLLABUS_STATUSES.includes(draft.status)) {
+    errors.status = 'Choose a valid syllabus status.';
+  }
+
+  if (targetDate && !isValidISODate(targetDate)) {
+    errors.targetDate = 'Enter a valid target date (YYYY-MM-DD).';
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { isValid: false, errors };
+  }
+
+  return {
+    isValid: true,
+    errors,
+    parsed: {
+      subject,
+      topic,
+      status: draft.status,
+      targetDate: targetDate || undefined,
+    },
+  };
+}
+
+export function validateTargetGoalInput(rawDate: string, rawHours: string): {
+  isValid: boolean;
+  errors: { targetDate?: string; targetTotalHours?: string };
+  parsed?: { targetDate: string; targetTotalHours: number };
+} {
+  const errors: { targetDate?: string; targetTotalHours?: string } = {};
+  const trimmedDate = rawDate.trim();
+  const trimmedHours = rawHours.trim();
+
+  if (!trimmedDate) {
+    errors.targetDate = 'Please select a target date.';
+  } else if (!isValidISODate(trimmedDate)) {
+    errors.targetDate = 'Enter a valid calendar date (YYYY-MM-DD).';
+  }
+
+  const hours = Number(trimmedHours);
+  if (!trimmedHours) {
+    errors.targetTotalHours = 'Please enter target total hours.';
+  } else if (!Number.isFinite(hours) || hours <= 0) {
+    errors.targetTotalHours = 'Target hours must be greater than 0.';
+  } else if (hours > 2000) {
+    errors.targetTotalHours = 'Target hours must be 2,000 or fewer.';
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { isValid: false, errors };
+  }
+
+  return {
+    isValid: true,
+    errors,
+    parsed: {
+      targetDate: trimmedDate,
+      targetTotalHours: Math.round(hours * 100) / 100,
+    },
   };
 }

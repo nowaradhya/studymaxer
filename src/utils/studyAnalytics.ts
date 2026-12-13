@@ -1,9 +1,17 @@
 import type {
+  BurnRateMetrics,
   ConfidenceLevel,
   SmartAlert,
+  StreakMetrics,
   StudyFilters,
   StudyLog,
+  SubjectReadinessSummary,
   SubjectStats,
+  SyllabusItem,
+  SyllabusItemReadiness,
+  SyllabusStatus,
+  SyllabusSummary,
+  TargetGoal,
   WeeklyProgress,
 } from '../types/study';
 import {
@@ -221,16 +229,350 @@ export function computeWeeklyProgress(
   };
 }
 
+const STATUS_BASE_SCORE: Record<SyllabusStatus, number> = {
+  'Not Started': 0,
+  'Needs Revision': 0.35,
+  'In Progress': 0.5,
+  Mastered: 1,
+};
+
+/**
+ * Computes confidence-weighted syllabus readiness for every topic, per-subject rollups,
+ * overall readiness %, and High-Priority Revision topics.
+ *
+ * Readiness formula per topic:
+ * - If status is 'Not Started', readiness is 0%.
+ * - Otherwise, when the subject has logged study sessions, readiness blends
+ *   65% topic status score + 35% subject average confidence (normalized 0..1).
+ * - If no sessions exist for that subject yet, readiness uses the status score directly.
+ */
+export function computeSyllabusSummary(
+  syllabusItems: SyllabusItem[],
+  logs: StudyLog[],
+  todayISO: string = getLocalISODate(),
+): SyllabusSummary {
+  const subjectStats = computeSubjectStats(logs, todayISO);
+  const statsByKey = new Map<string, SubjectStats>();
+  for (const stat of subjectStats) {
+    statsByKey.set(stat.subject.toLowerCase(), stat);
+  }
+
+  const itemsWithReadiness: SyllabusItemReadiness[] = syllabusItems.map((item) => {
+    const key = normalizeSubject(item.subject).toLowerCase();
+    const stat = statsByKey.get(key);
+    const base = STATUS_BASE_SCORE[item.status];
+
+    let readinessRatio: number;
+    if (item.status === 'Not Started') {
+      readinessRatio = 0;
+    } else if (stat) {
+      const confNorm = Math.min(1, Math.max(0, stat.averageConfidence / 5));
+      readinessRatio = 0.65 * base + 0.35 * confNorm;
+    } else {
+      readinessRatio = base;
+    }
+
+    const readinessPercent = Math.round(readinessRatio * 100);
+    const priorityReasons: string[] = [];
+
+    if (item.status === 'Needs Revision') {
+      priorityReasons.push('Marked Needs Revision');
+    }
+    if (stat && stat.averageConfidence <= 2 && item.status !== 'Not Started') {
+      priorityReasons.push(`Low ${item.subject} confidence (${stat.averageConfidence.toFixed(1)}/5)`);
+    }
+    if (stat && item.status !== 'Mastered') {
+      const daysSince = diffCalendarDays(stat.latestDate, todayISO);
+      if (Number.isFinite(daysSince) && daysSince >= 3) {
+        priorityReasons.push(`${item.subject} unstudied for ${daysSince}d`);
+      }
+    }
+    if (item.targetDate && item.status !== 'Mastered') {
+      const daysUntilTarget = diffCalendarDays(todayISO, item.targetDate);
+      if (Number.isFinite(daysUntilTarget) && daysUntilTarget <= 0) {
+        priorityReasons.push(
+          daysUntilTarget === 0
+            ? 'Revision target is today'
+            : `Target date passed ${Math.abs(daysUntilTarget)}d ago`,
+        );
+      }
+    }
+
+    return {
+      ...item,
+      readinessPercent,
+      subjectAverageConfidence: stat ? stat.averageConfidence : null,
+      subjectLastStudiedDate: stat ? stat.latestDate : null,
+      isHighPriorityRevision: priorityReasons.length > 0,
+      priorityReasons,
+    };
+  });
+
+  // Sort high-priority topics first, then lowest readiness %, then newest updated
+  itemsWithReadiness.sort((a, b) => {
+    if (a.isHighPriorityRevision !== b.isHighPriorityRevision) {
+      return a.isHighPriorityRevision ? -1 : 1;
+    }
+    if (a.readinessPercent !== b.readinessPercent) {
+      return a.readinessPercent - b.readinessPercent;
+    }
+    return b.updatedAt - a.updatedAt;
+  });
+
+  const totalTopics = itemsWithReadiness.length;
+  const masteredCount = itemsWithReadiness.filter((i) => i.status === 'Mastered').length;
+  const overallReadinessPercent =
+    totalTopics > 0
+      ? Math.round(
+          itemsWithReadiness.reduce((sum, i) => sum + i.readinessPercent, 0) / totalTopics,
+        )
+      : 0;
+
+  const highPriorityTopics = itemsWithReadiness.filter((i) => i.isHighPriorityRevision);
+
+  const perSubjectMap = new Map<
+    string,
+    {
+      subject: string;
+      totalTopics: number;
+      masteredCount: number;
+      highPriorityCount: number;
+      readinessSum: number;
+      averageConfidence: number | null;
+    }
+  >();
+
+  for (const item of itemsWithReadiness) {
+    const cleaned = normalizeSubject(item.subject);
+    const key = cleaned.toLowerCase();
+    const existing = perSubjectMap.get(key);
+    if (!existing) {
+      perSubjectMap.set(key, {
+        subject: cleaned,
+        totalTopics: 1,
+        masteredCount: item.status === 'Mastered' ? 1 : 0,
+        highPriorityCount: item.isHighPriorityRevision ? 1 : 0,
+        readinessSum: item.readinessPercent,
+        averageConfidence: item.subjectAverageConfidence,
+      });
+    } else {
+      existing.totalTopics += 1;
+      if (item.status === 'Mastered') existing.masteredCount += 1;
+      if (item.isHighPriorityRevision) existing.highPriorityCount += 1;
+      existing.readinessSum += item.readinessPercent;
+    }
+  }
+
+  const perSubject: SubjectReadinessSummary[] = Array.from(perSubjectMap.values())
+    .map((entry) => ({
+      subject: entry.subject,
+      totalTopics: entry.totalTopics,
+      masteredCount: entry.masteredCount,
+      highPriorityCount: entry.highPriorityCount,
+      readinessPercent: Math.round(entry.readinessSum / entry.totalTopics),
+      averageConfidence: entry.averageConfidence,
+    }))
+    .sort((a, b) => a.readinessPercent - b.readinessPercent || a.subject.localeCompare(b.subject));
+
+  return {
+    overallReadinessPercent,
+    totalTopics,
+    masteredCount,
+    highPriorityTopics,
+    itemsWithReadiness,
+    perSubject,
+  };
+}
+
+/**
+ * Computes Target-Date Burn Rate (required hours/minutes per day) from all logged hours
+ * against a target date & target total hours milestone.
+ */
+export function computeBurnRate(
+  logs: StudyLog[],
+  targetGoal: TargetGoal | null | undefined,
+  todayISO: string = getLocalISODate(),
+): BurnRateMetrics {
+  const totalMinutes = logs.reduce((sum, log) => sum + log.minutes, 0);
+  const completedHours = Math.round((totalMinutes / 60) * 100) / 100;
+
+  if (
+    !targetGoal ||
+    !isValidISODate(targetGoal.targetDate) ||
+    !Number.isFinite(targetGoal.targetTotalHours) ||
+    targetGoal.targetTotalHours <= 0
+  ) {
+    return {
+      isConfigured: false,
+      targetDate: '',
+      targetTotalHours: 0,
+      completedHours,
+      remainingHours: 0,
+      daysRemaining: 0,
+      requiredHoursPerDay: null,
+      requiredMinutesPerDay: null,
+      status: 'unset',
+      summaryMessage: 'Set a target date and total study hours to compute your daily pace.',
+    };
+  }
+
+  const { targetDate, targetTotalHours } = targetGoal;
+  const remainingHours = Math.max(0, Math.round((targetTotalHours - completedHours) * 100) / 100);
+  const daysRemaining = diffCalendarDays(todayISO, targetDate);
+
+  if (remainingHours <= 0) {
+    return {
+      isConfigured: true,
+      targetDate,
+      targetTotalHours,
+      completedHours,
+      remainingHours: 0,
+      daysRemaining,
+      requiredHoursPerDay: 0,
+      requiredMinutesPerDay: 0,
+      status: 'completed',
+      summaryMessage: `Milestone complete! ${formatHoursLabel(completedHours)} logged against your ${formatHoursLabel(targetTotalHours)} target.`,
+    };
+  }
+
+  if (daysRemaining < 0) {
+    const overdueDays = Math.abs(daysRemaining);
+    return {
+      isConfigured: true,
+      targetDate,
+      targetTotalHours,
+      completedHours,
+      remainingHours,
+      daysRemaining,
+      requiredHoursPerDay: null,
+      requiredMinutesPerDay: null,
+      status: 'past_due',
+      summaryMessage: `Target date passed ${overdueDays} ${overdueDays === 1 ? 'day' : 'days'} ago with ${formatHoursLabel(remainingHours)} left. Update your target date.`,
+    };
+  }
+
+  if (daysRemaining === 0) {
+    const minsToday = Math.ceil(remainingHours * 60);
+    return {
+      isConfigured: true,
+      targetDate,
+      targetTotalHours,
+      completedHours,
+      remainingHours,
+      daysRemaining: 0,
+      requiredHoursPerDay: remainingHours,
+      requiredMinutesPerDay: minsToday,
+      status: 'due_today',
+      summaryMessage: `Due today! Study ${formatHoursLabel(remainingHours)} (${formatDuration(minsToday)}) today to reach ${formatHoursLabel(targetTotalHours)}.`,
+    };
+  }
+
+  const requiredHoursPerDay = Math.round((remainingHours / daysRemaining) * 100) / 100;
+  const requiredMinutesPerDay = Math.ceil((remainingHours * 60) / daysRemaining);
+
+  return {
+    isConfigured: true,
+    targetDate,
+    targetTotalHours,
+    completedHours,
+    remainingHours,
+    daysRemaining,
+    requiredHoursPerDay,
+    requiredMinutesPerDay,
+    status: 'on_track',
+    summaryMessage: `Need ${requiredHoursPerDay.toFixed(1)}h/day (${formatDuration(requiredMinutesPerDay)}/day) across ${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'} to reach ${formatHoursLabel(targetTotalHours)}.`,
+  };
+}
+
+/**
+ * Computes Current Streak and Best Streak across consecutive calendar days with logged sessions.
+ * Ignores future-dated entries (> todayISO).
+ * A streak remains active if the user logged today OR yesterday (flagged as at-risk until today is logged).
+ */
+export function computeStudyStreaks(
+  logs: StudyLog[],
+  todayISO: string = getLocalISODate(),
+): StreakMetrics {
+  const uniqueDates = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.minutes > 0 && isValidISODate(log.date) && log.date <= todayISO)
+        .map((log) => log.date),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+
+  if (uniqueDates.length === 0) {
+    return {
+      currentStreak: 0,
+      bestStreak: 0,
+      studiedToday: false,
+      streakAtRisk: false,
+      lastStudyDate: null,
+      explanation: 'Log a session today to start a study streak.',
+    };
+  }
+
+  // Best streak over all unique study dates
+  let bestStreak = 1;
+  let running = 1;
+  for (let i = 1; i < uniqueDates.length; i += 1) {
+    if (diffCalendarDays(uniqueDates[i - 1], uniqueDates[i]) === 1) {
+      running += 1;
+      if (running > bestStreak) bestStreak = running;
+    } else {
+      running = 1;
+    }
+  }
+
+  const dateSet = new Set(uniqueDates);
+  const lastStudyDate = uniqueDates[uniqueDates.length - 1];
+  const studiedToday = dateSet.has(todayISO);
+  const yesterdayISO = addDaysISO(todayISO, -1);
+  const studiedYesterday = dateSet.has(yesterdayISO);
+
+  let currentStreak = 0;
+  if (studiedToday || studiedYesterday) {
+    let cursor = studiedToday ? todayISO : yesterdayISO;
+    while (dateSet.has(cursor)) {
+      currentStreak += 1;
+      cursor = addDaysISO(cursor, -1);
+    }
+  }
+
+  const streakAtRisk = !studiedToday && studiedYesterday && currentStreak > 0;
+  let explanation: string;
+  if (studiedToday) {
+    explanation = `Active today — ${currentStreak} consecutive ${currentStreak === 1 ? 'day' : 'days'} logged.`;
+  } else if (streakAtRisk) {
+    explanation = `${currentStreak}-day streak active through yesterday. Log today to extend!`;
+  } else {
+    explanation = `Last studied ${lastStudyDate}. Log a session today to start a new streak.`;
+  }
+
+  return {
+    currentStreak,
+    bestStreak,
+    studiedToday,
+    streakAtRisk,
+    lastStudyDate,
+    explanation,
+  };
+}
+
 /**
  * Generates dynamic, context-aware smart alerts (F6):
  * 1. Date-based inactivity detection per subject (>= 3 days since last session).
  * 2. Weekly target shortfall or completion alert from the rolling 7-day window.
  * 3. Low-confidence subject nudge when average confidence <= 2.5.
+ * 4. Target-date burn rate pacing alert (when target goal is configured).
+ * 5. High-priority syllabus revision alert (when topics need urgent review).
  */
 export function generateSmartAlerts(
   logs: StudyLog[],
   weeklyGoalHours: number,
   todayISO: string = getLocalISODate(),
+  targetGoal?: TargetGoal | null,
+  syllabusItems?: SyllabusItem[],
 ): SmartAlert[] {
   const alerts: SmartAlert[] = [];
   const stats = computeSubjectStats(logs, todayISO);
@@ -246,7 +588,7 @@ export function generateSmartAlerts(
     .sort((a, b) => b.daysSince - a.daysSince || a.subject.localeCompare(b.subject));
 
   if (overdueSubjects.length > 0) {
-    for (const overdue of overdueSubjects.slice(0, 3)) {
+    for (const overdue of overdueSubjects.slice(0, 2)) {
       alerts.push({
         id: `inactivity-${overdue.subject.toLowerCase()}`,
         severity: overdue.daysSince >= 5 ? 'warning' : 'info',
@@ -292,7 +634,28 @@ export function generateSmartAlerts(
     });
   }
 
-  // 3. Weakest subject low-confidence spotlight
+  // 3. Target-date burn rate pacing alert
+  if (targetGoal) {
+    const burnRate = computeBurnRate(logs, targetGoal, todayISO);
+    if (burnRate.isConfigured) {
+      alerts.push({
+        id: `burn-rate-${burnRate.status}`,
+        severity:
+          burnRate.status === 'completed'
+            ? 'success'
+            : burnRate.status === 'past_due' ||
+                burnRate.status === 'due_today' ||
+                (burnRate.requiredHoursPerDay ?? 0) >= 3
+              ? 'warning'
+              : 'info',
+        category: 'burn_rate',
+        title: `Milestone pace (${burnRate.targetDate})`,
+        message: burnRate.summaryMessage,
+      });
+    }
+  }
+
+  // 4. Weakest subject low-confidence spotlight
   const weakest = getWeakestSubject(stats);
   if (weakest && weakest.averageConfidence <= 2.5) {
     alerts.push({
@@ -302,6 +665,21 @@ export function generateSmartAlerts(
       title: 'Low confidence spotlight',
       message: `${weakest.subject} has your lowest confidence (${weakest.averageConfidence.toFixed(1)}/5 avg). Plan a targeted review block.`,
     });
+  }
+
+  // 5. High-priority syllabus revision alert
+  if (syllabusItems && syllabusItems.length > 0) {
+    const summary = computeSyllabusSummary(syllabusItems, logs, todayISO);
+    if (summary.highPriorityTopics.length > 0) {
+      const top = summary.highPriorityTopics[0];
+      alerts.push({
+        id: 'syllabus-priority',
+        severity: 'warning',
+        category: 'syllabus',
+        title: 'Priority revision due',
+        message: `${summary.highPriorityTopics.length} syllabus ${summary.highPriorityTopics.length === 1 ? 'topic needs' : 'topics need'} attention — start with "${top.topic}" (${top.subject}).`,
+      });
+    }
   }
 
   return alerts;

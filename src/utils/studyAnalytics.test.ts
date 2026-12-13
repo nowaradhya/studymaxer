@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { StudyLog } from '../types/study';
+import type { StudyLog, SyllabusItem } from '../types/study';
 import {
   addDaysISO,
   diffCalendarDays,
@@ -7,14 +7,22 @@ import {
   isWithinRolling7Days,
 } from './dateUtils';
 import {
+  computeBurnRate,
+  computeStudyStreaks,
   computeSubjectStats,
+  computeSyllabusSummary,
   computeWeeklyProgress,
   filterLogs,
   generateSmartAlerts,
   getWeakestSubject,
   sortLogsNewestFirst,
 } from './studyAnalytics';
-import { validateStudyEntryInput, validateWeeklyGoalInput } from './validation';
+import {
+  validateStudyEntryInput,
+  validateSyllabusItemInput,
+  validateTargetGoalInput,
+  validateWeeklyGoalInput,
+} from './validation';
 
 const TODAY = '2026-12-12';
 
@@ -186,5 +194,143 @@ describe('studyAnalytics', () => {
     const alertsAfter = generateSmartAlerts(updatedLogs, 10, TODAY);
     expect(alertsAfter.some((a) => a.message.includes('Science for 3 days'))).toBe(false);
     expect(alertsAfter.some((a) => a.category === 'goal' && a.severity === 'success')).toBe(true);
+  });
+});
+
+describe('syllabus readiness, target-date burn rate & streak engine', () => {
+  const sampleLogs: StudyLog[] = [
+    { id: '1', date: TODAY, subject: 'Maths', minutes: 120, confidence: 5, createdAt: 300 },
+    {
+      id: '2',
+      date: addDaysISO(TODAY, -1),
+      subject: 'History',
+      minutes: 60,
+      confidence: 2,
+      createdAt: 200,
+    },
+    {
+      id: '3',
+      date: addDaysISO(TODAY, -2),
+      subject: 'Maths',
+      minutes: 60,
+      confidence: 4,
+      createdAt: 100,
+    },
+  ];
+
+  it('validates syllabus items and target-date inputs strictly', () => {
+    expect(
+      validateSyllabusItemInput({
+        subject: ' ',
+        topic: '',
+        status: 'In Progress',
+        targetDate: '2026-02-30',
+      }).isValid,
+    ).toBe(false);
+
+    expect(
+      validateSyllabusItemInput({
+        subject: 'Maths',
+        topic: 'Matrices',
+        status: 'In Progress',
+        targetDate: '2026-12-20',
+      }).isValid,
+    ).toBe(true);
+
+    expect(validateTargetGoalInput('2026-02-30', '20').isValid).toBe(false);
+    expect(validateTargetGoalInput('2026-12-20', '0').isValid).toBe(false);
+    expect(validateTargetGoalInput('2026-12-20', '25').isValid).toBe(true);
+  });
+
+  it('computes confidence-weighted syllabus readiness and flags high-priority revision topics', () => {
+    const items: SyllabusItem[] = [
+      {
+        id: 't1',
+        subject: 'History',
+        topic: 'World Wars',
+        status: 'In Progress',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      {
+        id: 't2',
+        subject: 'Maths',
+        topic: 'Calculus',
+        status: 'Mastered',
+        createdAt: 2,
+        updatedAt: 2,
+      },
+      {
+        id: 't3',
+        subject: 'English',
+        topic: 'Poetry',
+        status: 'Not Started',
+        targetDate: TODAY,
+        createdAt: 3,
+        updatedAt: 3,
+      },
+    ];
+
+    const summary = computeSyllabusSummary(items, sampleLogs, TODAY);
+    // History: 0.65*0.5 + 0.35*(2/5) = 0.465 -> 47%, flagged high-priority due to low confidence (2/5)
+    // Maths: 0.65*1.0 + 0.35*(4.5/5) = 0.965 -> 97%
+    // English: Not Started -> 0%, flagged high-priority due to targetDate === TODAY
+    expect(summary.masteredCount).toBe(1);
+    expect(summary.highPriorityTopics.map((t) => t.id)).toEqual(['t3', 't1']);
+    expect(summary.overallReadinessPercent).toBe(Math.round((47 + 97 + 0) / 3));
+  });
+
+  it('computes burn rate across on_track, due_today, past_due, and completed edge cases', () => {
+    // sampleLogs total = 240 mins = 4 hours
+    const onTrack = computeBurnRate(
+      sampleLogs,
+      { targetDate: addDaysISO(TODAY, 4), targetTotalHours: 12 },
+      TODAY,
+    );
+    expect(onTrack.status).toBe('on_track');
+    expect(onTrack.daysRemaining).toBe(4);
+    expect(onTrack.remainingHours).toBe(8);
+    expect(onTrack.requiredHoursPerDay).toBe(2);
+
+    const dueToday = computeBurnRate(
+      sampleLogs,
+      { targetDate: TODAY, targetTotalHours: 6 },
+      TODAY,
+    );
+    expect(dueToday.status).toBe('due_today');
+    expect(dueToday.requiredHoursPerDay).toBe(2);
+
+    const pastDue = computeBurnRate(
+      sampleLogs,
+      { targetDate: addDaysISO(TODAY, -2), targetTotalHours: 10 },
+      TODAY,
+    );
+    expect(pastDue.status).toBe('past_due');
+    expect(pastDue.requiredHoursPerDay).toBeNull();
+
+    const completed = computeBurnRate(
+      sampleLogs,
+      { targetDate: addDaysISO(TODAY, 2), targetTotalHours: 4 },
+      TODAY,
+    );
+    expect(completed.status).toBe('completed');
+    expect(completed.remainingHours).toBe(0);
+  });
+
+  it('computes current and best study streaks including yesterday-at-risk and future-date exclusion', () => {
+    const streakActive = computeStudyStreaks(sampleLogs, TODAY);
+    expect(streakActive.currentStreak).toBe(3);
+    expect(streakActive.bestStreak).toBe(3);
+    expect(streakActive.studiedToday).toBe(true);
+
+    const onlyYesterdayAndBefore: StudyLog[] = [
+      { id: 'a', date: addDaysISO(TODAY, -1), subject: 'Maths', minutes: 30, confidence: 3, createdAt: 1 },
+      { id: 'b', date: addDaysISO(TODAY, -2), subject: 'Maths', minutes: 30, confidence: 3, createdAt: 2 },
+      { id: 'c', date: addDaysISO(TODAY, 2), subject: 'Maths', minutes: 30, confidence: 3, createdAt: 3 },
+    ];
+    const atRisk = computeStudyStreaks(onlyYesterdayAndBefore, TODAY);
+    expect(atRisk.currentStreak).toBe(2);
+    expect(atRisk.streakAtRisk).toBe(true);
+    expect(atRisk.bestStreak).toBe(2);
   });
 });

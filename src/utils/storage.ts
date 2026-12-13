@@ -1,6 +1,14 @@
-import type { AppMode, PersistedState, StudentProfile, StudyLog } from '../types/study';
+import type {
+  AppMode,
+  PersistedState,
+  StudentProfile,
+  StudyLog,
+  SyllabusItem,
+  SyllabusStatus,
+  TargetGoal,
+} from '../types/study';
 import { addDaysISO, getLocalISODate, isValidISODate } from './dateUtils';
-import { normalizeSubject } from './validation';
+import { normalizeSubject, SYLLABUS_STATUSES } from './validation';
 
 export const MAIN_STORAGE_KEY = 'studymaxer_main_state_v1';
 export const SAMPLE_STORAGE_KEY = 'studymaxer_sample_state_v1';
@@ -78,6 +86,72 @@ export function createSampleLogs(todayISO: string = getLocalISODate()): StudyLog
   ];
 }
 
+/**
+ * Generates fictional sample syllabus topics anchored relative to `todayISO`
+ * to demonstrate confidence-weighted readiness and high-priority revision detection.
+ */
+export function createSampleSyllabusItems(todayISO: string = getLocalISODate()): SyllabusItem[] {
+  const now = Date.now();
+  return [
+    {
+      id: 'sample-topic-1',
+      subject: 'History',
+      topic: 'Industrial Revolution & Trade Routes',
+      status: 'Needs Revision',
+      targetDate: addDaysISO(todayISO, 2),
+      createdAt: now - 1000 * 60 * 60 * 96,
+      updatedAt: now - 1000 * 60 * 60 * 48,
+      isSample: true,
+    },
+    {
+      id: 'sample-topic-2',
+      subject: 'Science',
+      topic: 'Organic Reactions & Equilibrium',
+      status: 'In Progress',
+      targetDate: addDaysISO(todayISO, 5),
+      createdAt: now - 1000 * 60 * 60 * 80,
+      updatedAt: now - 1000 * 60 * 60 * 72,
+      isSample: true,
+    },
+    {
+      id: 'sample-topic-3',
+      subject: 'Maths',
+      topic: 'Integration & Differential Equations',
+      status: 'In Progress',
+      targetDate: addDaysISO(todayISO, 8),
+      createdAt: now - 1000 * 60 * 60 * 70,
+      updatedAt: now - 1000 * 60 * 60 * 24,
+      isSample: true,
+    },
+    {
+      id: 'sample-topic-4',
+      subject: 'Computer Science',
+      topic: 'Graphs, Trees & Dynamic Programming',
+      status: 'Mastered',
+      createdAt: now - 1000 * 60 * 60 * 60,
+      updatedAt: now - 1000 * 60 * 60,
+      isSample: true,
+    },
+    {
+      id: 'sample-topic-5',
+      subject: 'English',
+      topic: 'Critical Essay Structure',
+      status: 'Not Started',
+      targetDate: addDaysISO(todayISO, 10),
+      createdAt: now - 1000 * 60 * 60 * 50,
+      updatedAt: now - 1000 * 60 * 60 * 50,
+      isSample: true,
+    },
+  ];
+}
+
+export function createSampleTargetGoal(todayISO: string = getLocalISODate()): TargetGoal {
+  return {
+    targetDate: addDaysISO(todayISO, 14),
+    targetTotalHours: 20,
+  };
+}
+
 function isValidPersistedLog(item: unknown): item is StudyLog {
   if (!item || typeof item !== 'object') return false;
   const candidate = item as Record<string, unknown>;
@@ -96,6 +170,41 @@ function isValidPersistedLog(item: unknown): item is StudyLog {
     candidate.confidence <= 5 &&
     typeof candidate.createdAt === 'number' &&
     Number.isFinite(candidate.createdAt)
+  );
+}
+
+function isValidSyllabusItem(item: unknown): item is SyllabusItem {
+  if (!item || typeof item !== 'object') return false;
+  const candidate = item as Record<string, unknown>;
+  const validTarget =
+    candidate.targetDate === undefined ||
+    candidate.targetDate === '' ||
+    (typeof candidate.targetDate === 'string' && isValidISODate(candidate.targetDate));
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.subject === 'string' &&
+    normalizeSubject(candidate.subject).length > 0 &&
+    typeof candidate.topic === 'string' &&
+    normalizeSubject(candidate.topic).length > 0 &&
+    typeof candidate.status === 'string' &&
+    SYLLABUS_STATUSES.includes(candidate.status as SyllabusStatus) &&
+    validTarget &&
+    typeof candidate.createdAt === 'number' &&
+    Number.isFinite(candidate.createdAt) &&
+    typeof candidate.updatedAt === 'number' &&
+    Number.isFinite(candidate.updatedAt)
+  );
+}
+
+function isValidTargetGoal(item: unknown): item is TargetGoal {
+  if (!item || typeof item !== 'object') return false;
+  const candidate = item as Record<string, unknown>;
+  return (
+    typeof candidate.targetDate === 'string' &&
+    isValidISODate(candidate.targetDate) &&
+    typeof candidate.targetTotalHours === 'number' &&
+    Number.isFinite(candidate.targetTotalHours) &&
+    candidate.targetTotalHours > 0
   );
 }
 
@@ -121,6 +230,8 @@ export function createInitialState(
       profile: null,
       weeklyGoalHours: DEFAULT_WEEKLY_GOAL_HOURS,
       logs: createSampleLogs(todayISO),
+      syllabusItems: createSampleSyllabusItems(todayISO),
+      targetGoal: createSampleTargetGoal(todayISO),
     };
   }
   return {
@@ -129,13 +240,14 @@ export function createInitialState(
     profile: null,
     weeklyGoalHours: DEFAULT_WEEKLY_GOAL_HOURS,
     logs: [],
+    syllabusItems: [],
+    targetGoal: null,
   };
 }
 
 /**
  * Loads persisted state from localStorage for the requested route mode ('main' vs 'sample').
- * - Main mode (/): clean personal workspace starting on Name + Class login (zero credentials).
- * - Sample mode (/sample): starts on Name + Class login pre-seeded with fictional sample data.
+ * Safely backfills syllabusItems & targetGoal if migrating from an earlier saved payload.
  */
 export function loadPlannerState(
   mode: AppMode,
@@ -163,6 +275,23 @@ export function loadPlannerState(
       ? parsed.logs.filter(isValidPersistedLog)
       : [];
 
+    const validSyllabus = Array.isArray(parsed.syllabusItems)
+      ? parsed.syllabusItems
+          .filter(isValidSyllabusItem)
+          .map((item) => ({
+            ...item,
+            targetDate: item.targetDate || undefined,
+          }))
+      : mode === 'sample' && parsed.syllabusItems === undefined
+        ? createSampleSyllabusItems(todayISO)
+        : [];
+
+    const validTargetGoal = isValidTargetGoal(parsed.targetGoal)
+      ? parsed.targetGoal
+      : mode === 'sample' && parsed.targetGoal === undefined
+        ? createSampleTargetGoal(todayISO)
+        : null;
+
     const validProfile = isValidProfile(parsed.profile) ? parsed.profile : null;
 
     return {
@@ -171,6 +300,8 @@ export function loadPlannerState(
       profile: validProfile,
       weeklyGoalHours: validGoal,
       logs: validLogs,
+      syllabusItems: validSyllabus,
+      targetGoal: validTargetGoal,
     };
   } catch {
     const fallback = createInitialState(mode, todayISO);
