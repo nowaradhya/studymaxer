@@ -298,17 +298,9 @@ export function ProfileOnboarding({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto' }}>
             <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-              {buildInfo.version} ·{' '}
-              <a
-                href="https://nowaradhya.vercel.app"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="credit-link"
-              >
-                Aradhya
-              </a>
+              {buildInfo.version}
             </span>
             {!isInstalled && (
               <button
@@ -325,6 +317,15 @@ export function ProfileOnboarding({
                 Install
               </button>
             )}
+            <a
+              href="https://nowaradhya.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="credit-link mono"
+              style={{ fontSize: '0.72rem' }}
+            >
+              by Aradhya
+            </a>
           </div>
         </div>
       </div>

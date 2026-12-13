@@ -49,15 +49,16 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds version + last deployed + Aradhya credit
+    // Footer holds version + Aradhya credit (no "Last deployed" text)
     expect(screen.getByTestId('build-version-badge')).toHaveTextContent(/v\d+\.\d+\.\d+/);
+    expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
 
     expect(screen.getByRole('heading', { name: /Study\s*Sharper\./i })).toBeInTheDocument();
     expect(screen.getByText(/Class & Exam Presets/i)).toBeInTheDocument();
-    expect(screen.getByText(/Confidence-Weighted Syllabus/i)).toBeInTheDocument();
-    expect(screen.getByText(/100% Offline & Local/i)).toBeInTheDocument();
+    expect(screen.getByText(/Syllabus Readiness/i)).toBeInTheDocument();
+    expect(screen.getByText(/100% Offline PWA/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole('button', { name: /Launch App/i })[1]);
     expect(window.location.pathname).toBe('/app');

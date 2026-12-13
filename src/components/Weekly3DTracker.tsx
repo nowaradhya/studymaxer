@@ -71,7 +71,7 @@ export function Weekly3DTracker({
       </div>
 
       <div className={`iso3d-stage ${compact ? 'iso3d-stage--compact' : ''}`}>
-        {days.map((day) => {
+        {days.map((day, index) => {
           const maxHeight = compact ? 72 : 96;
           const barHeight =
             day.minutes <= 0
@@ -98,7 +98,7 @@ export function Weekly3DTracker({
                   }`}
                   style={{
                     height: `${barHeight}px`,
-                    animationDelay: `${days.indexOf(day) * 55}ms`,
+                    animationDelay: `${index * 115}ms`,
                   }}
                 >
                   <span className="iso3d-cap" aria-hidden="true" />

@@ -144,9 +144,19 @@ button {
   display: none;
 }
 
+.hide-xs-flex {
+  display: none;
+}
+
 @media (min-width: 420px) {
   .hide-xs {
     display: inline;
+  }
+}
+
+@media (min-width: 640px) {
+  .hide-xs-flex {
+    display: inline-flex;
   }
 }
 
@@ -417,19 +427,32 @@ button {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3.5rem;
+  gap: 2.5rem;
   max-width: 1160px;
   width: 100%;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 3.5rem;
+  padding: 1.5rem 1.15rem 2.75rem;
 }
 
 .landing-hero-viewport {
-  min-height: calc(100vh - 110px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2.25rem;
+  gap: 1.75rem;
+  padding: 1.5rem 0 0.5rem;
+}
+
+@media (min-width: 900px) {
+  .landing-scroll-main {
+    gap: 3.75rem;
+    padding: 1.5rem 1.25rem 3.5rem;
+  }
+
+  .landing-hero-viewport {
+    min-height: calc(100vh - 125px);
+    padding: 0;
+    gap: 2.25rem;
+  }
 }
 
 .landing-editorial-grid {
@@ -480,17 +503,26 @@ button {
   color: var(--cobalt);
 }
 
-.hero-word-swap {
-  animation: wordSwapIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+.hero-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0.04em 0.14em 0.14em 0;
 }
 
-@keyframes wordSwapIn {
+.hero-word-swap {
+  animation: heroWordGlide 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes heroWordGlide {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.97);
+    filter: blur(5px);
+    transform: translateY(55%) scale(0.96);
   }
   to {
     opacity: 1;
+    filter: blur(0);
     transform: translateY(0) scale(1);
   }
 }
@@ -601,20 +633,70 @@ button {
 }
 
 .landing-feature-item {
+  position: relative;
+  overflow: hidden;
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
   padding: 1.05rem;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  gap: 0.38rem;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.landing-feature-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--lime);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-theme='light'] .landing-feature-item::before {
+  background: var(--cobalt);
 }
 
 .landing-feature-item:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   border-color: var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
+}
+
+.landing-feature-item:hover::before {
+  transform: scaleX(1);
+}
+
+/* Scroll reveal animations */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.48s cubic-bezier(0.16, 1, 0.3, 1), transform 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.scroll-reveal .scroll-reveal-card {
+  opacity: 0;
+  transform: translateY(18px) scale(0.98);
+  transition: opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1), transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.scroll-reveal.is-visible .scroll-reveal-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.scroll-reveal.is-visible .scroll-reveal-card:hover {
+  transform: translateY(-3px);
 }
 
 .landing-feature-top {
@@ -719,7 +801,7 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   font-size: 0.78rem;
   color: var(--ink-muted);
 }
@@ -1476,6 +1558,20 @@ button {
   display: block;
 }
 
+.mobile-topbar .topbar-actions {
+  gap: 0.28rem;
+}
+
+.mobile-topbar .btn-icon {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0.3rem;
+}
+
+.mobile-topbar .brand-sub {
+  font-size: 0.68rem;
+}
+
 .app-canvas {
   flex: 1;
   width: 100%;
@@ -1969,9 +2065,15 @@ button {
   animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.iso3d-bar--animated {
+.iso3d-bar--animated,
+.iso3d-bar--sequential {
   transform-origin: bottom center;
-  animation: barGrow 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: barGrow 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.chart-bar-fill--animated {
+  transform-origin: left center;
+  animation: barSweepX 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes riseIn {
@@ -2019,11 +2121,22 @@ button {
 @keyframes barGrow {
   from {
     opacity: 0;
-    transform: scaleY(0.25);
+    transform: scaleY(0.06);
   }
   to {
     opacity: 1;
     transform: scaleY(1);
+  }
+}
+
+@keyframes barSweepX {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 
@@ -2033,8 +2146,18 @@ button {
   .animate-fade,
   .animate-pop,
   .iso3d-bar--animated,
+  .iso3d-bar--sequential,
+  .chart-bar-fill--animated,
+  .hero-word-swap,
   .pulse-dot {
     animation: none !important;
+  }
+
+  .scroll-reveal,
+  .scroll-reveal .scroll-reveal-card {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }
 

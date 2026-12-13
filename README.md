@@ -28,7 +28,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ## Live Routes & Capabilities
 
-- **Landing Page (`/`)**: Minimalist dark-first entry featuring a left-aligned editorial hero, 4 concise feature cards, **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, a Dark/Light theme switcher, and live build version + last-deployed metadata.
+- **Landing Page (`/`)**: Minimalist dark-first entry featuring a left-aligned editorial hero with rotating display typography, scroll-revealed feature cards, **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, a Dark/Light theme switcher, and clean version + attribution footer.
 - **Smart Class, Stream & Exam Onboarding (`/app`, `/demo`, `/sample`)**:
   - **Class 1–10**: Automatically opens a subject customizer popup with grade-appropriate subjects where students can add or remove subjects.
   - **Class 11–12**: Prompts for **Stream** (`Science (PCM)`, `Science (PCB)`, `Commerce`, `Humanities / Arts`) and loads matching subjects for customization.

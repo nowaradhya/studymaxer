@@ -846,14 +846,14 @@ export function App() {
           </div>
 
           <div className="sidebar-version mono" data-testid="app-version-meta">
-            <span>{buildInfo.version} · {buildInfo.deployedLabel}</span>
+            <span>{buildInfo.version}</span>
             <a
               href="https://nowaradhya.vercel.app"
               target="_blank"
               rel="noopener noreferrer"
               className="credit-link"
             >
-              Aradhya
+              by Aradhya
             </a>
           </div>
         </div>
@@ -939,8 +939,7 @@ export function App() {
                 ? 'Demo Mode (/demo)'
                 : mode === 'sample'
                   ? 'Sample Mode (/sample)'
-                  : 'Study Maxer'}{' '}
-              · {buildInfo.version} · Deployed {buildInfo.deployedLabel}
+                  : 'Study Maxer'}
             </p>
             <h2 className="canvas-title">
               {navItems.find((n) => n.id === activeView)?.label}
@@ -1090,9 +1089,7 @@ export function App() {
 
         {/* Mobile subtle attribution + version bar */}
         <footer className="mobile-footer-meta mono">
-          <span>
-            {buildInfo.version} · Deployed {buildInfo.deployedLabel}
-          </span>
+          <span>{buildInfo.version}</span>
           <span>
             by{' '}
             <a

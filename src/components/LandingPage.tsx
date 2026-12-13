@@ -14,6 +14,7 @@ import {
   Sun,
   WifiOff,
 } from 'lucide-react';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 import type { ThemeMode } from '../hooks/useTheme';
 import { getBuildMetadata } from '../utils/buildInfo';
 
@@ -27,7 +28,7 @@ interface LandingPageProps {
   onToggleTheme: () => void;
 }
 
-const HERO_WORDS = ['Sharper.', 'Faster.', 'Smarter.', 'Focused.'] as const;
+const HERO_WORDS = ['Sharper.', 'Faster.', 'Smarter.', 'Consistent.'] as const;
 
 const ACCENT_BARS = [
   { day: 'M', height: 30, today: false },
@@ -42,39 +43,39 @@ const ACCENT_BARS = [
 const CORE_HIGHLIGHTS = [
   {
     icon: GraduationCap,
-    tag: '01 · Curriculum',
+    tag: '01',
     title: 'Class & Exam Presets',
-    text: 'Auto-loads Class 1–10 subjects, Class 11–12 streams (PCM/PCB/Commerce/Arts), or JEE, NEET, UPSC & GATE—with instant add/remove.',
+    text: 'Auto-loads Class 1–12 streams or JEE, NEET, UPSC & GATE subjects.',
   },
   {
     icon: Box,
-    tag: '02 · Analytics',
-    title: '3D 7-Day Volume & Goals',
-    text: 'Track rolling 7-day study hours against your weekly target with an interactive 3D pulse and per-subject breakdown.',
+    tag: '02',
+    title: '3D 7-Day Pulse',
+    text: 'Visual rolling 7-day volume paired with weekly hour targets.',
   },
   {
     icon: BookOpenCheck,
-    tag: '03 · Readiness',
-    title: 'Confidence-Weighted Syllabus',
-    text: 'Blend chapter progress with 1–5 session confidence to surface High-Priority Revision topics automatically.',
+    tag: '03',
+    title: 'Syllabus Readiness',
+    text: 'Confidence-weighted chapter tracking flags urgent revision.',
   },
   {
     icon: CalendarClock,
-    tag: '04 · Pacing',
+    tag: '04',
     title: 'Burn Rate & Streaks',
-    text: 'Set an exam milestone date to see exact daily minutes required plus your current and best study streaks.',
+    text: 'Daily pace to your exam date plus current and best streaks.',
   },
   {
     icon: BellRing,
-    tag: '05 · Signals',
-    title: 'Date-Aware Smart Alerts',
-    text: 'Dynamic alerts warn you when a subject goes untouched for 3+ days, weekly hours lag behind, or confidence drops.',
+    tag: '05',
+    title: 'Smart Alerts',
+    text: 'Catches untouched subjects, goal shortfalls, and low confidence.',
   },
   {
     icon: WifiOff,
-    tag: '06 · Privacy',
-    title: '100% Offline & Local',
-    text: 'One-click PWA install, Dark & Light themes, zero passwords, zero servers—saved privately in browser storage.',
+    tag: '06',
+    title: '100% Offline PWA',
+    text: 'One-click install, Dark/Light themes, zero backend or login.',
   },
 ] as const;
 
@@ -89,11 +90,13 @@ export function LandingPage({
 }: LandingPageProps) {
   const buildInfo = getBuildMetadata();
   const [wordIndex, setWordIndex] = useState(0);
+  const featuresReveal = useScrollReveal<HTMLElement>();
+  const ctaReveal = useScrollReveal<HTMLElement>();
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setWordIndex((prev) => (prev + 1) % HERO_WORDS.length);
-    }, 2400);
+    }, 2600);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -101,7 +104,6 @@ export function LandingPage({
 
   return (
     <div className="landing-page">
-      {/* Clean Header — No Version Badge */}
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
@@ -162,20 +164,21 @@ export function LandingPage({
             <div className="landing-editorial-copy">
               <span className="pill-tag pill-tag--lime mono animate-rise">
                 <span className="pulse-dot" aria-hidden="true" />
-                Offline Study OS · Zero Login
+                Offline Study OS
               </span>
 
               <h1 className="landing-editorial-headline animate-rise delay-1">
                 <span className="headline-sans">Study</span>
                 <br />
-                <span key={activeWord} className="hero-accent hero-word-swap">
-                  {activeWord}
+                <span className="hero-word-mask">
+                  <span key={activeWord} className="hero-accent hero-word-swap">
+                    {activeWord}
+                  </span>
                 </span>
               </h1>
 
               <p className="landing-editorial-sub animate-rise delay-2">
-                Minimalist planner for sessions, weak topics, syllabus readiness, and daily exam
-                pacing—built to run offline anywhere.
+                Offline study planner for focus, syllabus &amp; streaks.
               </p>
 
               <div className="landing-editorial-actions animate-rise delay-3">
@@ -191,7 +194,7 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* Minimal Graphic 3D Sprint Card */}
+            {/* Minimal Graphic 3D Sprint Card — Sequential Bar Entrance */}
             <div className="landing-visual-anchor animate-rise delay-2" aria-hidden="true">
               <div className="card landing-visual-card">
                 <div className="landing-visual-head">
@@ -204,12 +207,12 @@ export function LandingPage({
                     <div key={idx} className="iso3d-col">
                       <div className="iso3d-bar-slot" style={{ height: '126px' }}>
                         <div
-                          className={`iso3d-bar iso3d-bar--animated ${
+                          className={`iso3d-bar iso3d-bar--sequential ${
                             bar.today ? 'iso3d-bar--today' : 'iso3d-bar--active'
                           }`}
                           style={{
                             height: `${bar.height}px`,
-                            animationDelay: `${idx * 55}ms`,
+                            animationDelay: `${180 + idx * 120}ms`,
                           }}
                         >
                           <span className="iso3d-cap" />
@@ -241,26 +244,35 @@ export function LandingPage({
             </div>
           </div>
 
-          <a href="#features" className="scroll-cue mono animate-rise delay-3">
+          <a href="#features" className="scroll-cue mono animate-rise delay-3 hide-xs-flex">
             <span>Explore features</span>
             <ArrowDown size={14} />
           </a>
         </section>
 
-        {/* Scrollable Features Section */}
-        <section id="features" aria-label="Study Maxer features" className="landing-section">
+        {/* Scroll-Reveal Features Section */}
+        <section
+          id="features"
+          ref={featuresReveal.ref}
+          aria-label="Study Maxer features"
+          className={`landing-section scroll-reveal ${featuresReveal.isVisible ? 'is-visible' : ''}`}
+        >
           <div className="landing-section-head">
-            <span className="pill-tag mono">Built for Focus</span>
+            <span className="pill-tag mono">Features</span>
             <h2 className="landing-section-title">
-              Everything you need. <span className="hero-accent-inline">Zero noise.</span>
+              Built for focus. <span className="hero-accent-inline">Zero noise.</span>
             </h2>
           </div>
 
           <div className="landing-features-grid">
-            {CORE_HIGHLIGHTS.map((feat) => {
+            {CORE_HIGHLIGHTS.map((feat, idx) => {
               const Icon = feat.icon;
               return (
-                <article key={feat.title} className="landing-feature-item">
+                <article
+                  key={feat.title}
+                  className="landing-feature-item scroll-reveal-card"
+                  style={{ transitionDelay: `${idx * 75}ms` }}
+                >
                   <div className="landing-feature-top">
                     <div className="landing-feature-icon" aria-hidden="true">
                       <Icon size={16} />
@@ -275,11 +287,15 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Bottom Launch Banner */}
-        <section className="card landing-bottom-cta" aria-label="Start using Study Maxer">
+        {/* Scroll-Reveal Bottom CTA */}
+        <section
+          ref={ctaReveal.ref}
+          className={`card landing-bottom-cta scroll-reveal ${ctaReveal.isVisible ? 'is-visible' : ''}`}
+          aria-label="Start using Study Maxer"
+        >
           <div>
-            <p className="card-eyebrow">Ready in 15 Seconds</p>
-            <h2 className="landing-bottom-title">Enter your Name &amp; Class—start tracking.</h2>
+            <p className="card-eyebrow">Quick Setup</p>
+            <h2 className="landing-bottom-title">Name &amp; Class—start in seconds.</h2>
           </div>
           <div className="landing-editorial-actions" style={{ marginTop: 0 }}>
             <button type="button" className="btn btn-launch" onClick={onOpenApp}>
@@ -296,14 +312,12 @@ export function LandingPage({
 
       <footer className="landing-footer">
         <div className="landing-footer-inner">
-          <div className="landing-footer-meta mono" data-testid="build-version-badge">
-            <span>{buildInfo.version}</span>
-            <span>·</span>
-            <span>Last deployed {buildInfo.deployedLabel}</span>
-          </div>
+          <span className="mono" data-testid="build-version-badge">
+            {buildInfo.version}
+          </span>
 
           <div className="landing-footer-credit">
-            <span>Developed by </span>
+            <span>by </span>
             <a
               href="https://nowaradhya.vercel.app"
               target="_blank"

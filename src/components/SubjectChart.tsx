@@ -62,7 +62,7 @@ export function SubjectChart({ subjectStats }: SubjectChartProps) {
       ) : (
         <>
           <div className="chart-list" data-testid="subject-chart">
-            {rows.map((row) => {
+            {rows.map((row, index) => {
               const barPct = maxMinutes > 0 ? Math.max(4, (row.minutes / maxMinutes) * 100) : 0;
               const sharePct = totalMinutes > 0 ? Math.round((row.minutes / totalMinutes) * 100) : 0;
 
@@ -89,10 +89,11 @@ export function SubjectChart({ subjectStats }: SubjectChartProps) {
                   </div>
                   <div className="chart-bar-track" title={`${row.subject}: ${formatDuration(row.minutes)}`}>
                     <div
-                      className="chart-bar-fill"
+                      className="chart-bar-fill chart-bar-fill--animated"
                       style={{
                         width: `${barPct}%`,
                         backgroundColor: row.color,
+                        animationDelay: `${index * 95}ms`,
                       }}
                     />
                   </div>
