@@ -946,6 +946,11 @@ export function App() {
   }
 
   const syllabusNeedsSetup = syllabusMatrixMetrics.totalChapters === 0;
+  const isInAppFloatingVisible =
+    studyRoom.hasSession &&
+    studyRoom.displayMode === 'floating' &&
+    !externalPip.isExternalPipActive &&
+    activeView !== 'study';
 
   const navItems: Array<{
     id: AppView;
@@ -965,7 +970,14 @@ export function App() {
       id: 'study',
       label: 'Study Room',
       shortLabel: 'Study',
-      badge: studyRoom.hasSession ? studyRoomClock : undefined,
+      badge:
+        studyRoom.hasSession && activeView !== 'study'
+          ? isInAppFloatingVisible
+            ? studyRoom.isRunning
+              ? 'LIVE'
+              : 'PAUSED'
+            : studyRoomClock
+          : undefined,
       icon: Headphones,
     },
     {
@@ -1383,6 +1395,7 @@ export function App() {
               }
               todayLoggedMinutes={todayLoggedMinutes}
               studyRoomHasSession={studyRoom.hasSession}
+              studyRoomFloatingVisible={isInAppFloatingVisible}
               studyRoomClock={studyRoomClock}
               studyRoomElapsedMs={studyRoom.elapsedMs}
               onUpdateGoal={handleUpdateGoal}
@@ -1675,19 +1688,17 @@ export function App() {
         />
       )}
 
-      {studyRoom.hasSession &&
-        studyRoom.displayMode === 'floating' &&
-        !externalPip.isExternalPipActive && (
-          <FloatingStudyTimer
-            status={studyRoom.status}
-            elapsedMs={studyRoom.elapsedMs}
-            onTogglePause={() => studyRoom.toggle(true)}
-            onStopAndRedirect={() => {
-              externalPip.closeExternalFloating();
-              handleStopAndRedirectToStudy();
-            }}
-          />
-        )}
+      {isInAppFloatingVisible && (
+        <FloatingStudyTimer
+          status={studyRoom.status}
+          elapsedMs={studyRoom.elapsedMs}
+          onTogglePause={() => studyRoom.toggle(true)}
+          onStopAndRedirect={() => {
+            externalPip.closeExternalFloating();
+            handleStopAndRedirectToStudy();
+          }}
+        />
+      )}
 
       <StudyFinishModal
         isOpen={isFinishModalOpen}

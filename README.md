@@ -52,7 +52,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ## Live Routes & Capabilities
 
-- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Study Room** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version (`v3.2.4`) + attribution footer. Returning signed-in users open `/app` directly.
+- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Study Room** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version (`v3.2.5`) + attribution footer. Returning signed-in users open `/app` directly.
 - **Smart Class, Stream & Exam Onboarding (`/app`, `/demo`, `/sample`)**:
   - **Daily Study Goal (`3h/day` Default)**: Sets a flexible daily target (`3h/day` default, deriving weekly goal `21h` and default exam hours) editable anytime in Profile or separately on the Weekly Goal card.
   - **Class 1–10**: Automatically opens a subject customizer popup with grade-appropriate subjects where students can add or remove subjects.

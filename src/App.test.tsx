@@ -50,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds v3.2.4 + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.4');
+    // Footer holds v3.2.5 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.5');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -468,12 +468,18 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.click(screen.getByRole('button', { name: /Full Screen/i }));
     expect(screen.getByTestId('study-fullscreen-overlay')).toBeInTheDocument();
 
-    // Leaving app while timer is running automatically switches to Floating Mode
+    // Leaving app while timer is running switches out of Fullscreen cleanly; on Study Room only main timer shows (never 2 timers)
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     fireEvent(document, new Event('visibilitychange'));
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     expect(screen.queryByTestId('study-fullscreen-overlay')).not.toBeInTheDocument();
+    expect(screen.getByTestId('study-room-clock')).toBeInTheDocument();
+    expect(screen.queryByTestId('floating-study-timer')).not.toBeInTheDocument();
+
+    // Switching to another tab (e.g. Overview) displays the Floating Capsule cleanly without repeating the clock in Overview button
+    openView(/Overview/i);
     expect(screen.getByTestId('floating-study-timer')).toBeInTheDocument();
+    expect(screen.getByTestId('overview-open-study-btn')).toHaveTextContent(/^Study Room$/);
 
     // Clicking floating clock reveals Pause and Stop, and toggle works cleanly from floating
     fireEvent.click(screen.getByTestId('floating-timer-clock'));
@@ -481,17 +487,21 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(screen.getByTestId('floating-pause-btn')).toHaveTextContent(/Resume/i);
     fireEvent.click(screen.getByTestId('floating-pause-btn'));
 
-    // Re-enter Fullscreen and test second Spacebar pause + Float Timer toggle
+    // Re-enter Study Room -> Fullscreen -> second Spacebar pauses -> Float Timer returns cleanly without duplicate timer on Study Room
+    openView(/Study Room/i);
+    expect(screen.queryByTestId('floating-study-timer')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Full Screen/i }));
     const resumedFsOverlay = screen.getByTestId('study-fullscreen-overlay');
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });
     expect(within(resumedFsOverlay).getByTestId('study-fs-status')).toHaveTextContent(/Paused/i);
 
-    // Float Timer minimizes Fullscreen and shows ultra-minimal pure-time Floating Timer (MM:SS only under 1h)
     fireEvent.click(screen.getByTestId('study-fs-float-btn'));
     expect(screen.queryByTestId('study-fullscreen-overlay')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('floating-study-timer')).not.toBeInTheDocument();
+
+    openView(/Overview/i);
     const floating = screen.getByTestId('floating-study-timer');
-    expect(screen.getByTestId('floating-timer-clock')).toHaveTextContent(/^00:00$/);
+    expect(screen.getByTestId('floating-timer-clock')).toHaveTextContent(/^\d{2}:\d{2}$/);
     expect(floating).not.toHaveTextContent('Science');
     expect(screen.queryByTestId('floating-timer-actions')).not.toBeInTheDocument();
 

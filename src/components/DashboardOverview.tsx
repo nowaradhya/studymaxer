@@ -38,6 +38,7 @@ interface DashboardOverviewProps {
   dailyGoalHours?: number;
   todayLoggedMinutes?: number;
   studyRoomHasSession?: boolean;
+  studyRoomFloatingVisible?: boolean;
   studyRoomClock?: string;
   studyRoomElapsedMs?: number;
   onUpdateGoal: (newGoalHours: number) => void;
@@ -60,6 +61,7 @@ export function DashboardOverview({
   dailyGoalHours,
   todayLoggedMinutes = 0,
   studyRoomHasSession,
+  studyRoomFloatingVisible,
   studyRoomClock,
   studyRoomElapsedMs = 0,
   onUpdateGoal,
@@ -172,7 +174,11 @@ export function DashboardOverview({
               data-testid="overview-open-study-btn"
             >
               <Play size={13} />
-              {studyRoomHasSession ? `Resume ${studyRoomClock}` : 'Start Study'}
+              {studyRoomHasSession
+                ? studyRoomFloatingVisible
+                  ? 'Study Room'
+                  : `Resume ${studyRoomClock}`
+                : 'Start Study'}
             </button>
           </div>
         </div>
