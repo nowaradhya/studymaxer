@@ -363,8 +363,8 @@ export function DashboardOverview({
               </div>
             </div>
           ) : (
-            <p className="metric-sub" style={{ margin: 0, fontSize: '0.84rem' }}>
-              Set a target date and total hours to compute required daily pace.
+            <p className="metric-sub" style={{ margin: 0, fontSize: '0.82rem' }}>
+              Set deadline &amp; goal hours for daily pace.
             </p>
           )}
 

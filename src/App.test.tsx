@@ -56,9 +56,14 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
 
     expect(screen.getByRole('heading', { name: /Study\s*Sharper\./i })).toBeInTheDocument();
-    expect(screen.getByText(/Class & Exam Presets/i)).toBeInTheDocument();
-    expect(screen.getByText(/Syllabus Readiness/i)).toBeInTheDocument();
-    expect(screen.getByText(/100% Offline PWA/i)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Smart Presets/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab', { name: /Syllabus %/i }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('tab', { name: /DP Studio/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /100% Offline PWA/i })).toBeInTheDocument();
+
+    // Interactive feature tile updates detail panel
+    fireEvent.click(screen.getByRole('tab', { name: /DP Studio/i }));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(/cartoon avatars/i);
 
     fireEvent.click(screen.getAllByRole('button', { name: /Launch App/i })[1]);
     expect(window.location.pathname).toBe('/app');
@@ -207,8 +212,13 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.click(practiceBtns[0]);
     expect(screen.getByTestId('matrix-master-pct').textContent).not.toBe(initialMaster);
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Edit display picture/i })[0]);
-    expect(screen.getByRole('dialog', { name: /Edit Display Picture/i })).toBeInTheDocument();
+    const dpBtns = screen.getAllByRole('button', { name: /Edit display picture/i });
+    const dpImg = within(dpBtns[0]).getByRole('img');
+    expect(dpImg.getAttribute('src')).toMatch(/^data:image\/svg\+xml/);
+    fireEvent.click(dpBtns[0]);
+    const dpDialog = screen.getByRole('dialog', { name: /Edit Display Picture/i });
+    expect(dpDialog).toBeInTheDocument();
+    fireEvent.click(within(dpDialog).getByRole('button', { name: /^Random$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Close DP editor/i }));
 
     openView(/History/i);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
+  Dices,
   RotateCcw,
   RotateCw,
   Trash2,
@@ -9,6 +10,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import {
+  CARTOON_AVATARS,
+  getDeterministicCartoonAvatar,
+  getRandomCartoonAvatar,
+} from '../utils/cartoonAvatars';
 
 interface AvatarCropModalProps {
   isOpen: boolean;
@@ -49,13 +55,13 @@ export function AvatarCropModal({
   // Sync state when modal opens
   useEffect(() => {
     if (!isOpen) return;
-    setImageSrc(currentAvatarUrl ?? null);
+    setImageSrc(currentAvatarUrl || getDeterministicCartoonAvatar(studentName));
     setZoom(1);
     setBaseRotation(0);
     setFineRotation(0);
     setOffset({ x: 0, y: 0 });
     setErrorMsg(undefined);
-  }, [isOpen, currentAvatarUrl]);
+  }, [isOpen, currentAvatarUrl, studentName]);
 
   // Load Image object whenever imageSrc changes
   useEffect(() => {
@@ -208,11 +214,36 @@ export function AvatarCropModal({
       onClose();
       return;
     }
+    const isUnmodifiedSvg =
+      imageSrc.startsWith('data:image/svg+xml') &&
+      zoom === 1 &&
+      totalRotationDeg === 0 &&
+      offset.x === 0 &&
+      offset.y === 0;
+    if (isUnmodifiedSvg) {
+      onSaveAvatar(imageSrc);
+      onClose();
+      return;
+    }
     const exportCanvas = document.createElement('canvas');
     drawAvatarToCanvas(exportCanvas, EXPORT_SIZE);
     const dataUrl = exportCanvas.toDataURL('image/jpeg', 0.88);
     onSaveAvatar(dataUrl);
     onClose();
+  };
+
+  const handleSelectCartoon = (dataUrl: string) => {
+    setImageSrc(dataUrl);
+    setZoom(1);
+    setBaseRotation(0);
+    setFineRotation(0);
+    setOffset({ x: 0, y: 0 });
+    setErrorMsg(undefined);
+  };
+
+  const handleRandomCartoon = () => {
+    const pick = getRandomCartoonAvatar(imageSrc ?? undefined);
+    handleSelectCartoon(pick.dataUrl);
   };
 
   const handleRemoveDp = () => {
@@ -298,7 +329,7 @@ export function AvatarCropModal({
 
         {/* Controls */}
         <div className="dp-controls-stack">
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -306,7 +337,16 @@ export function AvatarCropModal({
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload size={13} />
-              {imageSrc ? 'Choose Another Photo' : 'Upload Photo'}
+              Upload Photo
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={handleRandomCartoon}
+              title="Pick a random cartoon avatar"
+            >
+              <Dices size={13} />
+              Random
             </button>
             {imageSrc && (
               <button
@@ -318,6 +358,21 @@ export function AvatarCropModal({
                 Reset
               </button>
             )}
+          </div>
+
+          <div className="dp-cartoon-strip" role="group" aria-label="Cartoon avatars">
+            {CARTOON_AVATARS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`dp-cartoon-chip ${imageSrc === preset.dataUrl ? 'is-selected' : ''}`}
+                onClick={() => handleSelectCartoon(preset.dataUrl)}
+                aria-label={`Select ${preset.name}`}
+                title={preset.name}
+              >
+                <img src={preset.dataUrl} alt={preset.name} width={30} height={30} />
+              </button>
+            ))}
           </div>
 
           {imageSrc && (

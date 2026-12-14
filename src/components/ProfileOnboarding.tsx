@@ -12,6 +12,7 @@ import {
 import type { ThemeMode } from '../hooks/useTheme';
 import type { AppMode, AppRoute, StreamOption, StudentProfile } from '../types/study';
 import { getBuildMetadata } from '../utils/buildInfo';
+import { getDeterministicCartoonAvatar, getRandomCartoonAvatar } from '../utils/cartoonAvatars';
 import { CLASS_QUICK_CHIPS, resolveTrackSuggestions } from '../utils/subjectCatalog';
 import { validateProfileInput } from '../utils/validation';
 import { AvatarCropModal } from './AvatarCropModal';
@@ -103,7 +104,8 @@ export function ProfileOnboarding({
       className: className.trim() ? res.parsed.className : 'General',
       stream: resolved.requiresStream ? stream : undefined,
       subjects: activeSubjects,
-      avatarDataUrl,
+      avatarDataUrl:
+        avatarDataUrl || getDeterministicCartoonAvatar(res.parsed.name),
     });
   };
 
@@ -113,6 +115,7 @@ export function ProfileOnboarding({
     setClassName('Class 10');
     setStream(undefined);
     setSubjects(resolved.suggestedSubjects);
+    setAvatarDataUrl(getRandomCartoonAvatar().dataUrl);
     setSubjectsCustomized(true);
     setErrors({});
   };
@@ -141,10 +144,8 @@ export function ProfileOnboarding({
                   </span>
                 )}
               </div>
-              <p className="metric-sub" style={{ margin: '0.15rem 0 0', fontSize: '0.82rem' }}>
-                {isSample
-                  ? 'Enter Name & Class/Exam to preview demo data.'
-                  : 'Pick your class or exam—subjects adapt automatically.'}
+              <p className="metric-sub" style={{ margin: '0.15rem 0 0', fontSize: '0.8rem' }}>
+                {isSample ? 'Demo planner preview' : 'Name & Class setup'}
               </p>
             </div>
           </div>
@@ -161,10 +162,10 @@ export function ProfileOnboarding({
         </div>
 
         {isSample && (
-          <div className="demo-banner" style={{ marginBottom: '0.9rem' }}>
+          <div className="demo-banner" style={{ marginBottom: '0.8rem' }}>
             <div className="demo-banner-text">
               <Sparkles size={15} />
-              <span>Pre-loaded with fictional sessions &amp; syllabus.</span>
+              <span>Demo data ready</span>
             </div>
             <button type="button" className="btn btn-sm" onClick={handleQuickDemoFill}>
               Auto-fill
@@ -179,15 +180,13 @@ export function ProfileOnboarding({
               className="dp-avatar-trigger"
               onClick={() => setIsDpModalOpen(true)}
               aria-label={avatarDataUrl ? 'Edit profile DP' : 'Add profile DP'}
-              title="Add or crop DP"
+              title="Pick cartoon or upload DP"
             >
-              {avatarDataUrl ? (
-                <img src={avatarDataUrl} alt="Student DP" className="dp-avatar-img" />
-              ) : (
-                <span className="dp-avatar-placeholder">
-                  <Camera size={16} />
-                </span>
-              )}
+              <img
+                src={avatarDataUrl || getDeterministicCartoonAvatar(name || 'Study Maxer')}
+                alt="Student DP"
+                className="dp-avatar-img"
+              />
               <span className="dp-avatar-edit-dot" aria-hidden="true">
                 <Camera size={10} />
               </span>
@@ -386,7 +385,8 @@ export function ProfileOnboarding({
                 className: className.trim() ? res.parsed.className : 'General',
                 stream: nextStream,
                 subjects: nextSubjects,
-                avatarDataUrl,
+                avatarDataUrl:
+                  avatarDataUrl || getDeterministicCartoonAvatar(res.parsed.name),
               });
             } else {
               setErrors(res.errors);

@@ -49,6 +49,7 @@ import type {
   TargetGoal,
 } from './types/study';
 import { getBuildMetadata } from './utils/buildInfo';
+import { getDeterministicCartoonAvatar } from './utils/cartoonAvatars';
 import { formatReadableDate, getLocalISODate } from './utils/dateUtils';
 import {
   buildEmptySyllabusSubjectsFromList,
@@ -790,19 +791,16 @@ export function App() {
               className="dp-sidebar-btn"
               onClick={() => setIsDpModalOpen(true)}
               aria-label="Edit display picture"
-              title="Edit DP (crop, rotate, zoom)"
+              title="Edit DP (crop, rotate, zoom, cartoon)"
             >
-              {plannerState.profile.avatarDataUrl ? (
-                <img
-                  src={plannerState.profile.avatarDataUrl}
-                  alt={`${plannerState.profile.name} DP`}
-                  className="dp-avatar-img"
-                />
-              ) : (
-                <span className="dp-initials-fallback mono">
-                  {plannerState.profile.name.slice(0, 1).toUpperCase()}
-                </span>
-              )}
+              <img
+                src={
+                  plannerState.profile.avatarDataUrl ||
+                  getDeterministicCartoonAvatar(plannerState.profile.name)
+                }
+                alt={`${plannerState.profile.name} DP`}
+                className="dp-avatar-img"
+              />
               <span className="dp-avatar-edit-dot" aria-hidden="true">
                 <Camera size={9} />
               </span>
@@ -914,6 +912,7 @@ export function App() {
             </button>
             {(plannerState.logs.length > 0 ||
               plannerState.syllabusItems.length > 0 ||
+              plannerState.syllabusSubjects.length > 0 ||
               plannerState.targetGoal !== null) && (
               <button
                 type="button"
@@ -950,17 +949,16 @@ export function App() {
               className="dp-topbar-btn"
               onClick={() => setIsDpModalOpen(true)}
               aria-label="Edit display picture"
-              title="Edit DP (crop, rotate, zoom)"
+              title="Edit DP (crop, rotate, zoom, cartoon)"
             >
-              {plannerState.profile.avatarDataUrl ? (
-                <img
-                  src={plannerState.profile.avatarDataUrl}
-                  alt={`${plannerState.profile.name} DP`}
-                  className="dp-avatar-img"
-                />
-              ) : (
-                <img src="/logo.svg" alt="Study Maxer logo" width={32} height={32} />
-              )}
+              <img
+                src={
+                  plannerState.profile.avatarDataUrl ||
+                  getDeterministicCartoonAvatar(plannerState.profile.name)
+                }
+                alt={`${plannerState.profile.name} DP`}
+                className="dp-avatar-img"
+              />
               <span className="dp-avatar-edit-dot" aria-hidden="true">
                 <Camera size={9} />
               </span>
@@ -1189,7 +1187,12 @@ export function App() {
           <div className="animate-view">
             <SyllabusMatrixView
               subjects={plannerState.syllabusSubjects}
-              profile={plannerState.profile}
+              profile={{
+                ...plannerState.profile,
+                avatarDataUrl:
+                  plannerState.profile.avatarDataUrl ||
+                  getDeterministicCartoonAvatar(plannerState.profile.name),
+              }}
               targetGoal={plannerState.targetGoal}
               onChangeSubjects={handleChangeSyllabusSubjects}
               onOpenTargetTab={() => handleSelectView('target')}

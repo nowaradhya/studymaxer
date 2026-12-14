@@ -12,11 +12,10 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ## Screenshots
 
-### Minimalist Landing Page (Dark Mode Default)
+### Minimalist Interactive Landing Page (`1440×900` Light Mode & `390×844` Mobile)
 ![Study Maxer Landing Page](./docs/landing-desktop.png)
-
-### Mobile Landing Hero (`390×844` — Above the Fold)
 ![Study Maxer Mobile Landing Hero](./docs/landing-mobile.png)
+![Study Maxer Mobile Compact Feature Tiles](./docs/landing-mobile-tiles.png)
 
 ### App Shell — Overview Dashboard (Dark Mode)
 ![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
@@ -41,7 +40,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ## Live Routes & Capabilities
 
-- **Landing Page (`/`)**: Minimalist dark-first entry featuring a left-aligned editorial hero with rotating display typography, scroll-revealed feature cards, **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, a Dark/Light theme switcher, and clean version + attribution footer.
+- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Target & DP** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version + attribution footer.
 - **Smart Class, Stream & Exam Onboarding (`/app`, `/demo`, `/sample`)**:
   - **Class 1–10**: Automatically opens a subject customizer popup with grade-appropriate subjects where students can add or remove subjects.
   - **Class 11–12**: Prompts for **Stream** (`Science (PCM)`, `Science (PCB)`, `Commerce`, `Humanities / Arts`) and loads matching subjects for customization.
@@ -77,7 +76,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
   - **3-Card Percentage Matrix**: Track **Overall Mastery %**, **Theory & Concepts %**, and **Question Practice %** across subjects, chapters, and nested subtopics.
   - **Plain-Text Syllabus Importer**: Paste multi-subject outlines (`# Subject`, `1. Chapter`, `- Subtopic`) to populate your syllabus in one step.
   - **Offline Share Card (PNG) & Silent Celebration**: Export a high-resolution PNG syllabus snapshot card (rendered locally on HTML5 Canvas with your DP and subject percentages) and view a silent confetti celebration modal with time saved when reaching 100% mastery.
-- **Offline Display Picture (DP) Crop, Rotate & Zoom Editor**: Upload any local photo during onboarding or from the sidebar/header, drag to crop inside a circular guide, zoom (`1.0×–3.0×`), rotate (`±90°` + fine tilt), and save locally in `localStorage` for 100% offline use.
+- **Offline Display Picture (DP) Studio & Cartoon Avatars**: Automatically assigns an offline geometric cartoon avatar (`Astro Cat`, `Cyber Owl`, `Pixel Fox`, `Ninja Panda`, `Turbo Bunny`, `Spark Bot`) when no photo is set, supports 1-click random cartoon shuffling, or lets users upload any photo during onboarding or in-app to drag-to-crop, zoom (`1.0×–3.0×`), rotate (`±90°` + fine tilt), and store locally in `localStorage`.
 - **Study Streak Engine**: Compute **Current Streak** and **Best Streak** dynamically from persisted daily study logs.
 
 ---

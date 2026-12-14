@@ -280,8 +280,7 @@ export function SyllabusTracker({
             <div className="empty-inline-row" style={{ marginTop: '0.2rem' }}>
               <span className="metric-sub" style={{ fontSize: '0.82rem' }}>
                 <CalendarClock size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
-                Set your target exam, deadline date, and total study hours to unlock the live
-                Syllabus countdown and daily pace alerts.
+                Set deadline &amp; goal hours for live Syllabus countdown and pace.
               </span>
             </div>
           )}

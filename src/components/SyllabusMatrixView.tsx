@@ -730,8 +730,8 @@ export function SyllabusMatrixView({
             Your syllabus tracker is ready
           </p>
           <p className="metric-sub" style={{ margin: '0.2rem 0 0.9rem', fontSize: '0.82rem' }}>
-            Add chapters individually, paste an entire syllabus, or initialize starter units for your{' '}
-            {profile.subjects.length} subjects.
+            Add chapters, paste a syllabus outline, or load your {profile.subjects.length}{' '}
+            subjects.
           </p>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
             {profile.subjects.length > 0 && (
@@ -1342,7 +1342,7 @@ export function SyllabusMatrixView({
                 </div>
               )}
               <p className="metric-sub" style={{ fontSize: '0.82rem', margin: '0.35rem 0 0.9rem' }}>
-                Every theory unit and practice set across your syllabus is marked complete.
+                All theory and practice units mastered.
               </p>
               <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
                 <button
