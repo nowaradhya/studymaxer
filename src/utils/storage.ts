@@ -4,8 +4,11 @@ import type {
   StreamOption,
   StudentProfile,
   StudyLog,
+  SyllabusChapter,
   SyllabusItem,
   SyllabusStatus,
+  SyllabusSubject,
+  SyllabusTopic,
   TargetGoal,
 } from '../types/study';
 import { addDaysISO, getLocalISODate, isValidISODate } from './dateUtils';
@@ -148,9 +151,123 @@ export function createSampleSyllabusItems(todayISO: string = getLocalISODate()):
 
 export function createSampleTargetGoal(todayISO: string = getLocalISODate()): TargetGoal {
   return {
+    targetTitle: 'Term Assessment Milestone',
     targetDate: addDaysISO(todayISO, 14),
+    targetTime: '09:00',
     targetTotalHours: 20,
   };
+}
+
+export function createSampleSyllabusSubjects(): SyllabusSubject[] {
+  return [
+    {
+      id: 'subj-sample-maths',
+      name: 'Maths',
+      chapters: [
+        {
+          id: 'ch-sample-maths-1',
+          title: 'Quadratic Equations & Roots',
+          theoryDone: true,
+          practiceDone: true,
+          topics: [],
+          isSample: true,
+        },
+        {
+          id: 'ch-sample-maths-2',
+          title: 'Trigonometric Identities',
+          theoryDone: true,
+          practiceDone: false,
+          topics: [
+            {
+              id: 'top-sample-trig-1',
+              title: 'Angle Sum & Double-Angle Formulas',
+              theoryDone: true,
+              practiceDone: true,
+            },
+            {
+              id: 'top-sample-trig-2',
+              title: 'Heights & Distances Word Problems',
+              theoryDone: true,
+              practiceDone: false,
+            },
+          ],
+          isSample: true,
+        },
+      ],
+    },
+    {
+      id: 'subj-sample-science',
+      name: 'Science',
+      chapters: [
+        {
+          id: 'ch-sample-sci-1',
+          title: 'Chemical Equilibrium & Kinetics',
+          theoryDone: true,
+          practiceDone: false,
+          topics: [],
+          isSample: true,
+        },
+        {
+          id: 'ch-sample-sci-2',
+          title: 'Current Electricity & Ohm’s Law',
+          theoryDone: false,
+          practiceDone: false,
+          topics: [],
+          isSample: true,
+        },
+      ],
+    },
+    {
+      id: 'subj-sample-cs',
+      name: 'Computer Science',
+      chapters: [
+        {
+          id: 'ch-sample-cs-1',
+          title: 'Recursion & Backtracking',
+          theoryDone: true,
+          practiceDone: true,
+          topics: [],
+          isSample: true,
+        },
+      ],
+    },
+    {
+      id: 'subj-sample-history',
+      name: 'History',
+      chapters: [
+        {
+          id: 'ch-sample-hist-1',
+          title: 'World History Timelines & Treaties',
+          theoryDone: false,
+          practiceDone: false,
+          topics: [],
+          isSample: true,
+        },
+      ],
+    },
+    {
+      id: 'subj-sample-eng',
+      name: 'English',
+      chapters: [
+        {
+          id: 'ch-sample-eng-1',
+          title: 'Analytical Reading & Essay Structure',
+          theoryDone: true,
+          practiceDone: false,
+          topics: [],
+          isSample: true,
+        },
+      ],
+    },
+  ];
+}
+
+export function buildEmptySyllabusSubjectsFromList(subjects: string[]): SyllabusSubject[] {
+  return subjects.map((name, index) => ({
+    id: `subj_${index + 1}_${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+    name: normalizeSubject(name),
+    chapters: [],
+  }));
 }
 
 function isValidPersistedLog(item: unknown): item is StudyLog {
@@ -200,13 +317,77 @@ function isValidSyllabusItem(item: unknown): item is SyllabusItem {
 function isValidTargetGoal(item: unknown): item is TargetGoal {
   if (!item || typeof item !== 'object') return false;
   const candidate = item as Record<string, unknown>;
+  const validTime =
+    candidate.targetTime === undefined ||
+    (typeof candidate.targetTime === 'string' && /^\d{2}:\d{2}$/.test(candidate.targetTime));
   return (
     typeof candidate.targetDate === 'string' &&
     isValidISODate(candidate.targetDate) &&
     typeof candidate.targetTotalHours === 'number' &&
     Number.isFinite(candidate.targetTotalHours) &&
-    candidate.targetTotalHours > 0
+    candidate.targetTotalHours > 0 &&
+    validTime
   );
+}
+
+function normalizeSyllabusTopic(item: unknown): SyllabusTopic | null {
+  if (!item || typeof item !== 'object') return null;
+  const t = item as Record<string, unknown>;
+  if (typeof t.id !== 'string' || typeof t.title !== 'string') return null;
+  const title = normalizeSubject(t.title);
+  if (!title) return null;
+  return {
+    id: t.id,
+    title,
+    theoryDone: Boolean(t.theoryDone),
+    practiceDone: Boolean(t.practiceDone),
+  };
+}
+
+function normalizeSyllabusChapter(item: unknown): SyllabusChapter | null {
+  if (!item || typeof item !== 'object') return null;
+  const c = item as Record<string, unknown>;
+  if (typeof c.id !== 'string' || typeof c.title !== 'string') return null;
+  const title = normalizeSubject(c.title);
+  if (!title) return null;
+  const topics = Array.isArray(c.topics)
+    ? c.topics.map(normalizeSyllabusTopic).filter((t): t is SyllabusTopic => t !== null)
+    : [];
+  const theoryDone =
+    topics.length > 0 ? topics.every((t) => t.theoryDone) : Boolean(c.theoryDone);
+  const practiceDone =
+    topics.length > 0 ? topics.every((t) => t.practiceDone) : Boolean(c.practiceDone);
+  return {
+    id: c.id,
+    title,
+    theoryDone,
+    practiceDone,
+    topics,
+    isSample: Boolean(c.isSample),
+  };
+}
+
+function normalizeSyllabusSubjects(raw: unknown): SyllabusSubject[] | null {
+  if (!Array.isArray(raw)) return null;
+  const parsed: SyllabusSubject[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Record<string, unknown>;
+    if (typeof s.id !== 'string' || typeof s.name !== 'string') continue;
+    const name = normalizeSubject(s.name);
+    if (!name) continue;
+    const chapters = Array.isArray(s.chapters)
+      ? s.chapters
+          .map(normalizeSyllabusChapter)
+          .filter((ch): ch is SyllabusChapter => ch !== null)
+      : [];
+    parsed.push({
+      id: s.id,
+      name,
+      chapters,
+    });
+  }
+  return parsed;
 }
 
 function normalizePersistedProfile(item: unknown): StudentProfile | null {
@@ -227,11 +408,18 @@ function normalizePersistedProfile(item: unknown): StudentProfile | null {
         .map((s) => normalizeSubject(s))
     : [...PRESET_SUBJECTS];
 
+  const avatarDataUrl =
+    typeof candidate.avatarDataUrl === 'string' &&
+    candidate.avatarDataUrl.startsWith('data:image/')
+      ? candidate.avatarDataUrl
+      : undefined;
+
   return {
     name: normalizeSubject(candidate.name),
     className: normalizeSubject(candidate.className),
     stream: typeof candidate.stream === 'string' ? (candidate.stream as StreamOption) : undefined,
     subjects: subjects.length > 0 ? subjects : [...PRESET_SUBJECTS],
+    avatarDataUrl,
   };
 }
 
@@ -247,6 +435,7 @@ export function createInitialState(
       weeklyGoalHours: DEFAULT_WEEKLY_GOAL_HOURS,
       logs: createSampleLogs(todayISO),
       syllabusItems: createSampleSyllabusItems(todayISO),
+      syllabusSubjects: createSampleSyllabusSubjects(),
       targetGoal: createSampleTargetGoal(todayISO),
     };
   }
@@ -257,6 +446,7 @@ export function createInitialState(
     weeklyGoalHours: DEFAULT_WEEKLY_GOAL_HOURS,
     logs: [],
     syllabusItems: [],
+    syllabusSubjects: [],
     targetGoal: null,
   };
 }
@@ -309,6 +499,15 @@ export function loadPlannerState(
         : null;
 
     const validProfile = normalizePersistedProfile(parsed.profile);
+    const parsedSyllabusSubjects = normalizeSyllabusSubjects(parsed.syllabusSubjects);
+    const validSyllabusSubjects =
+      parsedSyllabusSubjects !== null
+        ? parsedSyllabusSubjects
+        : mode === 'sample'
+          ? createSampleSyllabusSubjects()
+          : validProfile
+            ? buildEmptySyllabusSubjectsFromList(validProfile.subjects)
+            : [];
 
     return {
       version: 1,
@@ -317,6 +516,7 @@ export function loadPlannerState(
       weeklyGoalHours: validGoal,
       logs: validLogs,
       syllabusItems: validSyllabus,
+      syllabusSubjects: validSyllabusSubjects,
       targetGoal: validTargetGoal,
     };
   } catch {

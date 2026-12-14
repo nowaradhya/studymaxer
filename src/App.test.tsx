@@ -193,9 +193,23 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
     expect(screen.getByTestId('weekly-progress-percent')).toHaveTextContent('25%');
 
-    openView(/Syllabus/i);
+    openView(/Target/i);
     expect(screen.getByTestId('high-priority-revision-box')).toBeInTheDocument();
     expect(within(screen.getByTestId('syllabus-list')).getAllByRole('article')).toHaveLength(5);
+
+    openView(/Syllabus/i);
+    expect(screen.getByTestId('syllabus-matrix-view')).toBeInTheDocument();
+    const initialMaster = screen.getByTestId('matrix-master-pct').textContent;
+    const practiceBtns = within(screen.getByTestId('syllabus-subjects-accordion')).getAllByRole(
+      'button',
+      { name: /^Practice$/i },
+    );
+    fireEvent.click(practiceBtns[0]);
+    expect(screen.getByTestId('matrix-master-pct').textContent).not.toBe(initialMaster);
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Edit display picture/i })[0]);
+    expect(screen.getByRole('dialog', { name: /Edit Display Picture/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Close DP editor/i }));
 
     openView(/History/i);
     fireEvent.change(screen.getByLabelText(/^Subject$/i, { selector: 'select' }), {

@@ -1,7 +1,7 @@
 export type ConfidenceLevel = 1 | 2 | 3 | 4 | 5;
 export type AppMode = 'main' | 'sample';
 export type AppRoute = 'landing' | 'app' | 'sample' | 'demo';
-export type AppView = 'overview' | 'log' | 'syllabus' | 'history';
+export type AppView = 'overview' | 'target' | 'syllabus' | 'log' | 'history';
 
 export type StreamOption =
   | 'Science (PCM)'
@@ -20,6 +20,7 @@ export interface StudentProfile {
   className: string;
   stream?: StreamOption;
   subjects: string[];
+  avatarDataUrl?: string;
 }
 
 export interface StudyLog {
@@ -44,8 +45,66 @@ export interface SyllabusItem {
 }
 
 export interface TargetGoal {
+  targetTitle?: string;
   targetDate: string; // YYYY-MM-DD or '' when unset
+  targetTime?: string; // HH:mm optional (defaults to 09:00)
   targetTotalHours: number; // positive finite number (> 0) or 0 when unset
+}
+
+export interface SyllabusTopic {
+  id: string;
+  title: string;
+  theoryDone: boolean;
+  practiceDone: boolean;
+}
+
+export interface SyllabusChapter {
+  id: string;
+  title: string;
+  theoryDone: boolean;
+  practiceDone: boolean;
+  topics: SyllabusTopic[];
+  isSample?: boolean;
+}
+
+export interface SyllabusSubject {
+  id: string;
+  name: string;
+  chapters: SyllabusChapter[];
+}
+
+export interface SyllabusSubjectMetric {
+  subjectId: string;
+  name: string;
+  totalChapters: number;
+  masteredChapters: number;
+  totalMilestones: number;
+  completedMilestones: number;
+  completionPct: number;
+  theoryPct: number;
+  practicePct: number;
+}
+
+export interface SyllabusMatrixMetrics {
+  totalSubjects: number;
+  totalChapters: number;
+  completedChapters: number;
+  fullTheoryChapters: number;
+  fullPracticeChapters: number;
+  totalSubtopics: number;
+  doneSubtopics: number;
+  doneSubtopicTheory: number;
+  doneSubtopicPractice: number;
+  totalTheoryUnits: number;
+  completedTheoryUnits: number;
+  totalPracticeUnits: number;
+  completedPracticeUnits: number;
+  totalMilestones: number;
+  completedMilestones: number;
+  masterPct: number;
+  theoryPct: number;
+  practicePct: number;
+  subjectStats: Record<string, SyllabusSubjectMetric>;
 }
 
 export interface StudyEntryDraft {
@@ -177,5 +236,6 @@ export interface PersistedState {
   weeklyGoalHours: number;
   logs: StudyLog[];
   syllabusItems: SyllabusItem[];
+  syllabusSubjects: SyllabusSubject[];
   targetGoal: TargetGoal | null;
 }

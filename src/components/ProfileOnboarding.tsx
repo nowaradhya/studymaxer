@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Camera,
   Download,
   Moon,
   Sparkles,
@@ -13,6 +14,7 @@ import type { AppMode, AppRoute, StreamOption, StudentProfile } from '../types/s
 import { getBuildMetadata } from '../utils/buildInfo';
 import { CLASS_QUICK_CHIPS, resolveTrackSuggestions } from '../utils/subjectCatalog';
 import { validateProfileInput } from '../utils/validation';
+import { AvatarCropModal } from './AvatarCropModal';
 import { SubjectPickerModal } from './SubjectPickerModal';
 
 interface ProfileOnboardingProps {
@@ -44,6 +46,8 @@ export function ProfileOnboarding({
   const [subjects, setSubjects] = useState<string[]>([]);
   const [subjectsCustomized, setSubjectsCustomized] = useState(false);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isDpModalOpen, setIsDpModalOpen] = useState(false);
+  const [avatarDataUrl, setAvatarDataUrl] = useState<string | undefined>();
   const [pendingSubmitAfterPicker, setPendingSubmitAfterPicker] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; className?: string }>({});
 
@@ -99,6 +103,7 @@ export function ProfileOnboarding({
       className: className.trim() ? res.parsed.className : 'General',
       stream: resolved.requiresStream ? stream : undefined,
       subjects: activeSubjects,
+      avatarDataUrl,
     });
   };
 
@@ -168,27 +173,48 @@ export function ProfileOnboarding({
         )}
 
         <form className="form-stack" onSubmit={handleSubmit} noValidate>
-          <div className="field">
-            <label htmlFor="profile-name" className="field-label">
-              Your Name
-            </label>
-            <input
-              id="profile-name"
-              type="text"
-              placeholder="e.g. Sam"
-              className={`input ${errors.name ? 'input--error' : ''}`}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setErrors((p) => ({ ...p, name: undefined }));
-              }}
-              autoFocus
-            />
-            {errors.name && (
-              <span className="field-error" role="alert">
-                {errors.name}
+          <div className="dp-onboarding-row">
+            <button
+              type="button"
+              className="dp-avatar-trigger"
+              onClick={() => setIsDpModalOpen(true)}
+              aria-label={avatarDataUrl ? 'Edit profile DP' : 'Add profile DP'}
+              title="Add or crop DP"
+            >
+              {avatarDataUrl ? (
+                <img src={avatarDataUrl} alt="Student DP" className="dp-avatar-img" />
+              ) : (
+                <span className="dp-avatar-placeholder">
+                  <Camera size={16} />
+                </span>
+              )}
+              <span className="dp-avatar-edit-dot" aria-hidden="true">
+                <Camera size={10} />
               </span>
-            )}
+            </button>
+
+            <div className="field" style={{ flex: 1, minWidth: 0 }}>
+              <label htmlFor="profile-name" className="field-label">
+                Your Name
+              </label>
+              <input
+                id="profile-name"
+                type="text"
+                placeholder="e.g. Sam"
+                className={`input ${errors.name ? 'input--error' : ''}`}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setErrors((p) => ({ ...p, name: undefined }));
+                }}
+                autoFocus
+              />
+              {errors.name && (
+                <span className="field-error" role="alert">
+                  {errors.name}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="field">
@@ -360,6 +386,7 @@ export function ProfileOnboarding({
                 className: className.trim() ? res.parsed.className : 'General',
                 stream: nextStream,
                 subjects: nextSubjects,
+                avatarDataUrl,
               });
             } else {
               setErrors(res.errors);
@@ -367,6 +394,14 @@ export function ProfileOnboarding({
           }
           setPendingSubmitAfterPicker(false);
         }}
+      />
+
+      <AvatarCropModal
+        isOpen={isDpModalOpen}
+        currentAvatarUrl={avatarDataUrl}
+        studentName={name || 'Student'}
+        onClose={() => setIsDpModalOpen(false)}
+        onSaveAvatar={(nextUrl) => setAvatarDataUrl(nextUrl)}
       />
     </main>
   );

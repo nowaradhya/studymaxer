@@ -4,7 +4,7 @@
 
 # Study Maxer — Smart Study Planner
 
-**Study Maxer** is a dark-first, minimalist, offline-ready Progressive Web App (PWA) built to help students track daily study sessions, monitor rolling 7-day study goals, identify low-confidence subjects, track confidence-weighted syllabus readiness, and calculate target-date burn rates—persisted 100% locally in browser `localStorage` with zero backend servers, zero passwords, and zero tracking.
+**Study Maxer** is a dark-first, minimalist, offline-ready Progressive Web App (PWA) built to help students track daily study sessions, manage exam targets and daily pace, monitor rolling 7-day study goals, identify low-confidence subjects, and master their full syllabus across **Theory** and **Practice** percentages—persisted 100% locally in browser `localStorage` with zero backend servers, zero passwords, and zero tracking.
 
 Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
@@ -21,14 +21,21 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ### App Shell — Overview Dashboard (Dark Mode)
 ![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
 
-### Log Session & Live Focus Timer (Dark Mode)
-![Study Maxer Log Session & Focus Timer](./docs/log-timer-desktop.png)
+### Target & Subject Status View (Dark Mode)
+![Study Maxer Target View](./docs/target-desktop.png)
 
-### Syllabus & Revision Readiness (Light Mode)
+### Syllabus Mastery Engine — Countdown, Overall / Theory / Practice % (Dark Mode)
+![Study Maxer Syllabus Dark Mode](./docs/syllabus-desktop.png)
+
+### Syllabus Mastery Engine (Light Mode)
 ![Study Maxer Syllabus Light Mode](./docs/syllabus-light.png)
 
-### Mobile App View (`390×844`)
+### Offline Display Picture (DP) Crop, Rotate & Zoom Editor
+![Study Maxer DP Editor](./docs/dp-editor-modal.png)
+
+### Mobile Overview & Syllabus (`390×844` — 5-Tab Navigation)
 ![Study Maxer Mobile Overview](./docs/mobile-overview.png)
+![Study Maxer Mobile Syllabus](./docs/mobile-syllabus.png)
 
 ---
 
@@ -64,8 +71,14 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
   - **Low-confidence spotlight**, **target-date burn rate pacing**, and **high-priority syllabus revision alerts**.
 
 ### Advanced Features
-- **Confidence-Weighted Syllabus & Revision Readiness Tracker**: Track chapters (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`, optional target date), view overall and per-subject readiness %, and surface **High-Priority Revision** topics automatically when status is `Needs Revision`, subject confidence is low (`<= 2`), a subject is unstudied (`>= 3` days), or a target date is due/overdue.
-- **Target-Date Burn Rate & Streak Engine**: Set an exam/milestone target date and total hours goal to compute required daily hours/minutes (`on_track`, `due_today`, `past_due`, `completed`), paired with **Current Streak** and **Best Streak** tracking.
+- **Target & Subject Status View**: Set an exam/milestone target (`Title`, `Target Date`, `Target Time`, `Total Hours Goal`), view required daily study pace (`on_track`, `due_today`, `past_due`, `completed`), and manage target subjects/topics (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`) with confidence-weighted **High-Priority Revision** callouts.
+- **Syllabus Mastery Engine (Theory & Practice Percentages)**:
+  - **Live Target Countdown**: Real-time `Days : Hours : Mins : Secs` timer synced directly with your Target deadline.
+  - **3-Card Percentage Matrix**: Track **Overall Mastery %**, **Theory & Concepts %**, and **Question Practice %** across subjects, chapters, and nested subtopics.
+  - **Plain-Text Syllabus Importer**: Paste multi-subject outlines (`# Subject`, `1. Chapter`, `- Subtopic`) to populate your syllabus in one step.
+  - **Offline Share Card (PNG) & Silent Celebration**: Export a high-resolution PNG syllabus snapshot card (rendered locally on HTML5 Canvas with your DP and subject percentages) and view a silent confetti celebration modal with time saved when reaching 100% mastery.
+- **Offline Display Picture (DP) Crop, Rotate & Zoom Editor**: Upload any local photo during onboarding or from the sidebar/header, drag to crop inside a circular guide, zoom (`1.0×–3.0×`), rotate (`±90°` + fine tilt), and save locally in `localStorage` for 100% offline use.
+- **Study Streak Engine**: Compute **Current Streak** and **Best Streak** dynamically from persisted daily study logs.
 
 ---
 
@@ -101,7 +114,7 @@ npm run build
 | UI Framework | **React 19** (`react`, `react-dom`) | Component-driven multi-view App Shell and reactive state management |
 | Language & Type Checking | **TypeScript 5.7** | Strict static typing across data models, validation, and analytics |
 | Build Tool & Dev Server | **Vite 6** (`vite`, `@vitejs/plugin-react`) | Fast local HMR, build-time version/timestamp injection, and production bundling |
-| Offline & PWA Tooling | **`vite-plugin-pwa`** & **Workbox** | Web App Manifest generation and offline Service Worker precaching |
+| Offline Canvas & PWA Tooling | **`vite-plugin-pwa`**, **Workbox**, **HTML5 Canvas** | Offline Service Worker precaching, client-side DP crop/rotate/zoom image processing, and offline PNG progress card export |
 | Icons & Graphic Assets | **`lucide-react`**, **Python 3.12 + Pillow (`PIL`)** | Crisp vector UI icons and custom SVG/PNG/JPEG Study Maxer emblem generation |
 | Testing & DOM Harness | **Vitest 3**, **Testing Library** (`@testing-library/react`, `@testing-library/jest-dom`), **`jsdom`** | Automated unit tests for date/analytics math and full-app integration tests |
 | Version Control & Hosting | **Git**, **GitHub**, **Vercel** | Source control, CI/static hosting, and SPA deployment |

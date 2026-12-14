@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpenCheck,
   BookPlus,
+  Camera,
   CheckCircle2,
   Download,
   History,
@@ -13,12 +14,13 @@ import {
   RotateCcw,
   Sparkles,
   Sun,
+  Target,
   Trash2,
   Undo2,
-  User,
   WifiOff,
   X,
 } from 'lucide-react';
+import { AvatarCropModal } from './components/AvatarCropModal';
 import { DashboardOverview } from './components/DashboardOverview';
 import { LandingPage } from './components/LandingPage';
 import { ProfileOnboarding } from './components/ProfileOnboarding';
@@ -26,6 +28,7 @@ import { StudyEntryForm } from './components/StudyEntryForm';
 import { StudyHistory } from './components/StudyHistory';
 import { SubjectChart } from './components/SubjectChart';
 import { SubjectPickerModal } from './components/SubjectPickerModal';
+import { SyllabusMatrixView } from './components/SyllabusMatrixView';
 import { SyllabusTracker } from './components/SyllabusTracker';
 import { Weekly3DTracker } from './components/Weekly3DTracker';
 import { usePwaInstall } from './hooks/usePwaInstall';
@@ -42,19 +45,23 @@ import type {
   StudyLog,
   SyllabusItem,
   SyllabusStatus,
+  SyllabusSubject,
   TargetGoal,
 } from './types/study';
 import { getBuildMetadata } from './utils/buildInfo';
 import { formatReadableDate, getLocalISODate } from './utils/dateUtils';
 import {
+  buildEmptySyllabusSubjectsFromList,
   createInitialState,
   createSampleLogs,
   createSampleSyllabusItems,
+  createSampleSyllabusSubjects,
   createSampleTargetGoal,
   DEFAULT_WEEKLY_GOAL_HOURS,
   loadPlannerState,
   savePlannerState,
 } from './utils/storage';
+import { calculateSyllabusMatrixMetrics } from './utils/syllabusEngine';
 import {
   computeBurnRate,
   computeStudyStreaks,
@@ -119,6 +126,7 @@ export function App() {
   });
   const [prefillSubject, setPrefillSubject] = useState<string | null>(null);
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
+  const [isDpModalOpen, setIsDpModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -215,6 +223,10 @@ export function App() {
         ...prev,
         hasInitialized: true,
         profile,
+        syllabusSubjects:
+          prev.syllabusSubjects.length > 0
+            ? prev.syllabusSubjects
+            : buildEmptySyllabusSubjectsFromList(profile.subjects),
       }));
       setActiveView('overview');
       showToast(`Welcome, ${profile.name}`);
@@ -278,6 +290,11 @@ export function App() {
   const syllabusSummary = useMemo(
     () => computeSyllabusSummary(plannerState.syllabusItems, plannerState.logs, todayISO),
     [plannerState.syllabusItems, plannerState.logs, todayISO],
+  );
+
+  const syllabusMatrixMetrics = useMemo(
+    () => calculateSyllabusMatrixMetrics(plannerState.syllabusSubjects),
+    [plannerState.syllabusSubjects],
   );
 
   const burnRate = useMemo(
@@ -520,6 +537,7 @@ export function App() {
       hasInitialized: true,
       logs: [],
       syllabusItems: [],
+      syllabusSubjects: [],
       targetGoal: null,
     }));
     setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
@@ -534,11 +552,41 @@ export function App() {
       weeklyGoalHours: DEFAULT_WEEKLY_GOAL_HOURS,
       logs: createSampleLogs(freshToday),
       syllabusItems: createSampleSyllabusItems(freshToday),
+      syllabusSubjects: createSampleSyllabusSubjects(),
       targetGoal: createSampleTargetGoal(freshToday),
     }));
     setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
     showToast('Sample data reloaded');
   }, [showToast]);
+
+  const handleChangeSyllabusSubjects = useCallback(
+    (nextSubjects: SyllabusSubject[], toastMsg?: string) => {
+      setPlannerState((prev) => ({
+        ...prev,
+        syllabusSubjects: nextSubjects,
+      }));
+      if (toastMsg) showToast(toastMsg);
+    },
+    [showToast],
+  );
+
+  const handleSaveAvatar = useCallback(
+    (avatarDataUrl: string | undefined) => {
+      setPlannerState((prev) =>
+        prev.profile
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                avatarDataUrl,
+              },
+            }
+          : prev,
+      );
+      showToast(avatarDataUrl ? 'Display picture updated' : 'Display picture removed');
+    },
+    [showToast],
+  );
 
   const handleQuickLogSubject = useCallback((subject: string) => {
     setPrefillSubject(subject);
@@ -661,24 +709,34 @@ export function App() {
     {
       id: 'overview',
       label: 'Overview',
-      shortLabel: 'Overview',
+      shortLabel: 'Home',
       icon: LayoutDashboard,
     },
     {
-      id: 'log',
-      label: 'Log Session',
-      shortLabel: 'Log',
-      icon: PlusCircle,
+      id: 'target',
+      label: 'Target',
+      shortLabel: 'Target',
+      badge:
+        syllabusSummary.highPriorityTopics.length > 0
+          ? `${syllabusSummary.highPriorityTopics.length}!`
+          : syllabusSummary.totalTopics || undefined,
+      icon: Target,
     },
     {
       id: 'syllabus',
       label: 'Syllabus',
       shortLabel: 'Syllabus',
       badge:
-        syllabusSummary.highPriorityTopics.length > 0
-          ? `${syllabusSummary.highPriorityTopics.length}!`
-          : syllabusSummary.totalTopics || undefined,
+        syllabusMatrixMetrics.totalChapters > 0
+          ? `${syllabusMatrixMetrics.masterPct}%`
+          : undefined,
       icon: BookOpenCheck,
+    },
+    {
+      id: 'log',
+      label: 'Log Session',
+      shortLabel: 'Log',
+      icon: PlusCircle,
     },
     {
       id: 'history',
@@ -726,11 +784,35 @@ export function App() {
         </div>
 
         <div className="sidebar-profile">
-          <div className="pill-tag mono" style={{ width: '100%', justifyContent: 'space-between' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <User size={12} />
-              {plannerState.profile.name} · {plannerState.profile.className}
-            </span>
+          <div className="sidebar-profile-card">
+            <button
+              type="button"
+              className="dp-sidebar-btn"
+              onClick={() => setIsDpModalOpen(true)}
+              aria-label="Edit display picture"
+              title="Edit DP (crop, rotate, zoom)"
+            >
+              {plannerState.profile.avatarDataUrl ? (
+                <img
+                  src={plannerState.profile.avatarDataUrl}
+                  alt={`${plannerState.profile.name} DP`}
+                  className="dp-avatar-img"
+                />
+              ) : (
+                <span className="dp-initials-fallback mono">
+                  {plannerState.profile.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="dp-avatar-edit-dot" aria-hidden="true">
+                <Camera size={9} />
+              </span>
+            </button>
+
+            <div className="sidebar-profile-meta">
+              <strong className="sidebar-profile-name">{plannerState.profile.name}</strong>
+              <span className="sidebar-profile-class mono">{plannerState.profile.className}</span>
+            </div>
+
             <button
               type="button"
               className="sidebar-icon-btn"
@@ -863,7 +945,26 @@ export function App() {
       <header className="topbar mobile-topbar">
         <div className="topbar-inner">
           <div className="brand" style={{ minWidth: 0 }}>
-            <img src="/logo.svg" alt="Study Maxer logo" width={32} height={32} />
+            <button
+              type="button"
+              className="dp-topbar-btn"
+              onClick={() => setIsDpModalOpen(true)}
+              aria-label="Edit display picture"
+              title="Edit DP (crop, rotate, zoom)"
+            >
+              {plannerState.profile.avatarDataUrl ? (
+                <img
+                  src={plannerState.profile.avatarDataUrl}
+                  alt={`${plannerState.profile.name} DP`}
+                  className="dp-avatar-img"
+                />
+              ) : (
+                <img src="/logo.svg" alt="Study Maxer logo" width={32} height={32} />
+              )}
+              <span className="dp-avatar-edit-dot" aria-hidden="true">
+                <Camera size={9} />
+              </span>
+            </button>
             <div style={{ minWidth: 0 }}>
               <span className="brand-title" style={{ display: 'block', fontSize: '0.98rem' }}>
                 Study Maxer
@@ -986,8 +1087,14 @@ export function App() {
               alerts={smartAlerts}
               burnRate={burnRate}
               streaks={streaks}
-              syllabusReadinessPercent={syllabusSummary.overallReadinessPercent}
-              syllabusTotalTopics={syllabusSummary.totalTopics}
+              syllabusReadinessPercent={
+                syllabusMatrixMetrics.totalChapters > 0
+                  ? syllabusMatrixMetrics.masterPct
+                  : syllabusSummary.overallReadinessPercent
+              }
+              syllabusTotalTopics={
+                syllabusMatrixMetrics.totalChapters || syllabusSummary.totalTopics
+              }
               onUpdateGoal={handleUpdateGoal}
               onUpdateTargetGoal={handleUpdateTargetGoal}
               onQuickLogSubject={handleQuickLogSubject}
@@ -1059,16 +1166,33 @@ export function App() {
           </div>
         )}
 
-        {activeView === 'syllabus' && (
+        {activeView === 'target' && (
           <div className="animate-view">
             <SyllabusTracker
               summary={syllabusSummary}
               subjectPresets={plannerState.profile.subjects}
+              targetGoal={plannerState.targetGoal}
+              burnRate={burnRate}
+              defaultTargetTitle={plannerState.profile.className}
+              onUpdateTargetGoal={handleUpdateTargetGoal}
+              onOpenSyllabus={() => handleSelectView('syllabus')}
               onAddTopic={handleAddTopic}
               onUpdateTopic={handleUpdateTopic}
               onChangeTopicStatus={handleChangeTopicStatus}
               onDeleteTopic={handleDeleteTopic}
               onQuickReviseSubject={handleQuickLogSubject}
+            />
+          </div>
+        )}
+
+        {activeView === 'syllabus' && (
+          <div className="animate-view">
+            <SyllabusMatrixView
+              subjects={plannerState.syllabusSubjects}
+              profile={plannerState.profile}
+              targetGoal={plannerState.targetGoal}
+              onChangeSubjects={handleChangeSyllabusSubjects}
+              onOpenTargetTab={() => handleSelectView('target')}
             />
           </div>
         )}
@@ -1135,6 +1259,14 @@ export function App() {
         confirmLabel="Update Subjects"
         onClose={() => setIsSubjectModalOpen(false)}
         onConfirm={handleUpdateProfileSubjects}
+      />
+
+      <AvatarCropModal
+        isOpen={isDpModalOpen}
+        currentAvatarUrl={plannerState.profile.avatarDataUrl}
+        studentName={plannerState.profile.name}
+        onClose={() => setIsDpModalOpen(false)}
+        onSaveAvatar={handleSaveAvatar}
       />
 
       {/* Instant feedback + Undo toast */}

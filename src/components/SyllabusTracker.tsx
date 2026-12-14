@@ -2,28 +2,40 @@ import { useState } from 'react';
 import {
   AlertCircle,
   BookOpenCheck,
+  CalendarClock,
   Check,
   Pencil,
   Plus,
+  Target,
   Trash2,
   X,
   Zap,
 } from 'lucide-react';
 import type {
+  BurnRateMetrics,
   SyllabusItem,
   SyllabusStatus,
   SyllabusSummary,
   SyllabusValidationErrors,
+  TargetGoal,
 } from '../types/study';
+import { addDaysISO, getLocalISODate } from '../utils/dateUtils';
+import { formatHoursLabel } from '../utils/studyAnalytics';
 import {
   PRESET_SUBJECTS,
   SYLLABUS_STATUSES,
   validateSyllabusItemInput,
+  validateTargetGoalInput,
 } from '../utils/validation';
 
 interface SyllabusTrackerProps {
   summary: SyllabusSummary;
   subjectPresets?: readonly string[];
+  targetGoal?: TargetGoal | null;
+  burnRate?: BurnRateMetrics;
+  defaultTargetTitle?: string;
+  onUpdateTargetGoal?: (goal: TargetGoal | null) => void;
+  onOpenSyllabus?: () => void;
   onAddTopic: (item: {
     subject: string;
     topic: string;
@@ -60,12 +72,33 @@ function getStatusPillClass(status: SyllabusStatus): string {
 export function SyllabusTracker({
   summary,
   subjectPresets = PRESET_SUBJECTS,
+  targetGoal = null,
+  burnRate,
+  defaultTargetTitle = '',
+  onUpdateTargetGoal,
+  onOpenSyllabus,
   onAddTopic,
   onUpdateTopic,
   onChangeTopicStatus,
   onDeleteTopic,
   onQuickReviseSubject,
 }: SyllabusTrackerProps) {
+  const [isEditingGoal, setIsEditingGoal] = useState(false);
+  const [targetTitleDraft, setTargetTitleDraft] = useState(
+    targetGoal?.targetTitle ?? defaultTargetTitle,
+  );
+  const [targetDateDraft, setTargetDateDraft] = useState(
+    targetGoal?.targetDate || addDaysISO(getLocalISODate(), 14),
+  );
+  const [targetTimeDraft, setTargetTimeDraft] = useState(targetGoal?.targetTime || '09:00');
+  const [targetHoursDraft, setTargetHoursDraft] = useState(
+    targetGoal?.targetTotalHours ? String(targetGoal.targetTotalHours) : '20',
+  );
+  const [targetGoalErrors, setTargetGoalErrors] = useState<{
+    targetDate?: string;
+    targetTotalHours?: string;
+  }>({});
+
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [viewFilter, setViewFilter] = useState<'all' | 'priority'>('all');
 
@@ -124,48 +157,260 @@ export function SyllabusTracker({
     setEditErrors({});
   };
 
+  const startEditTargetGoal = () => {
+    setTargetTitleDraft(targetGoal?.targetTitle ?? defaultTargetTitle);
+    setTargetDateDraft(targetGoal?.targetDate || addDaysISO(getLocalISODate(), 14));
+    setTargetTimeDraft(targetGoal?.targetTime || '09:00');
+    setTargetHoursDraft(
+      targetGoal?.targetTotalHours ? String(targetGoal.targetTotalHours) : '20',
+    );
+    setTargetGoalErrors({});
+    setIsEditingGoal(true);
+  };
+
+  const handleSaveTargetGoal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onUpdateTargetGoal) return;
+    const res = validateTargetGoalInput(targetDateDraft, targetHoursDraft);
+    if (!res.isValid || !res.parsed) {
+      setTargetGoalErrors(res.errors);
+      return;
+    }
+    onUpdateTargetGoal({
+      targetTitle: targetTitleDraft.trim() || defaultTargetTitle || 'Target Exam',
+      targetDate: res.parsed.targetDate,
+      targetTime: targetTimeDraft || '09:00',
+      targetTotalHours: res.parsed.targetTotalHours,
+    });
+    setIsEditingGoal(false);
+    setTargetGoalErrors({});
+  };
+
   const visibleItems =
     viewFilter === 'priority'
       ? summary.highPriorityTopics
       : summary.itemsWithReadiness;
 
   return (
-    <section
-      id="syllabus"
-      className="card"
-      aria-label="Syllabus and revision readiness tracker"
-    >
-      <div className="card-header">
-        <div>
-          <p className="card-eyebrow">Confidence-Weighted</p>
-          <h2 className="card-title">Syllabus &amp; Revision Readiness</h2>
-        </div>
+    <div className="view-stack" id="target">
+      {/* Target Exam & Burn Rate Goal Setter */}
+      {onUpdateTargetGoal && (
+        <section className="card" aria-label="Target deadline and hours goal">
+          <div className="card-header">
+            <div>
+              <p className="card-eyebrow">Target &amp; Pace</p>
+              <h2 className="card-title">
+                {targetGoal?.targetTitle || defaultTargetTitle || 'Exam & Study Target'}
+              </h2>
+            </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-          <span
-            className={`pill-tag mono ${
-              summary.overallReadinessPercent >= 75
-                ? 'pill-tag--lime'
-                : summary.highPriorityTopics.length > 0
-                  ? 'pill-tag--coral'
-                  : 'pill-tag--cobalt'
-            }`}
-            data-testid="syllabus-readiness-percent"
-          >
-            <BookOpenCheck size={12} />
-            {summary.overallReadinessPercent}% Ready
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => setIsAddOpen((prev) => !prev)}
-            aria-expanded={isAddOpen}
-          >
-            {isAddOpen ? <X size={13} /> : <Plus size={13} />}
-            {isAddOpen ? 'Close' : 'Add Topic'}
-          </button>
+            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+              {onOpenSyllabus && (
+                <button type="button" className="btn btn-sm" onClick={onOpenSyllabus}>
+                  <BookOpenCheck size={13} />
+                  Open Syllabus
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() =>
+                  isEditingGoal ? setIsEditingGoal(false) : startEditTargetGoal()
+                }
+              >
+                <Target size={13} />
+                {isEditingGoal ? 'Close' : targetGoal ? 'Edit Target' : 'Set Target'}
+              </button>
+              {targetGoal && !isEditingGoal && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => onUpdateTargetGoal(null)}
+                  aria-label="Clear target goal"
+                >
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {burnRate?.isConfigured ? (
+            <div className="target-summary-grid">
+              <div className="target-stat-pill">
+                <span className="card-eyebrow">Deadline</span>
+                <strong className="mono">
+                  {burnRate.targetDate}
+                  {targetGoal?.targetTime ? ` · ${targetGoal.targetTime}` : ''}
+                </strong>
+                <span className="metric-sub" style={{ fontSize: '0.75rem' }}>
+                  {burnRate.daysRemaining > 0
+                    ? `${burnRate.daysRemaining} days left`
+                    : burnRate.daysRemaining === 0
+                      ? 'Due today'
+                      : `${Math.abs(burnRate.daysRemaining)}d past`}
+                </span>
+              </div>
+              <div className="target-stat-pill">
+                <span className="card-eyebrow">Study Target</span>
+                <strong className="mono">
+                  {formatHoursLabel(burnRate.completedHours)} /{' '}
+                  {formatHoursLabel(burnRate.targetTotalHours)}
+                </strong>
+                <span className="metric-sub" style={{ fontSize: '0.75rem' }}>
+                  {burnRate.remainingHours > 0
+                    ? `${formatHoursLabel(burnRate.remainingHours)} remaining`
+                    : 'Hours target achieved'}
+                </span>
+              </div>
+              <div className="target-stat-pill">
+                <span className="card-eyebrow">Daily Pace</span>
+                <strong className="mono" style={{ color: 'var(--lime-text)' }}>
+                  {burnRate.requiredMinutesPerDay !== null
+                    ? `${burnRate.requiredMinutesPerDay} min/day`
+                    : burnRate.status === 'completed'
+                      ? 'Done'
+                      : 'Overdue'}
+                </strong>
+                <span className="metric-sub" style={{ fontSize: '0.75rem' }}>
+                  {burnRate.summaryMessage}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="empty-inline-row" style={{ marginTop: '0.2rem' }}>
+              <span className="metric-sub" style={{ fontSize: '0.82rem' }}>
+                <CalendarClock size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+                Set your target exam, deadline date, and total study hours to unlock the live
+                Syllabus countdown and daily pace alerts.
+              </span>
+            </div>
+          )}
+
+          {isEditingGoal && (
+            <form className="syllabus-form" style={{ marginTop: '0.85rem' }} onSubmit={handleSaveTargetGoal} noValidate>
+              <div className="syllabus-form-row">
+                <div className="field">
+                  <label htmlFor="target-title-input" className="field-label">
+                    Target Title / Exam
+                  </label>
+                  <input
+                    id="target-title-input"
+                    type="text"
+                    className="input"
+                    placeholder="e.g. Finals, JEE Main, Midterm"
+                    value={targetTitleDraft}
+                    onChange={(e) => setTargetTitleDraft(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="target-page-date-input" className="field-label">
+                    Target Date
+                  </label>
+                  <input
+                    id="target-page-date-input"
+                    type="date"
+                    className={`input mono ${targetGoalErrors.targetDate ? 'input--error' : ''}`}
+                    value={targetDateDraft}
+                    onChange={(e) => {
+                      setTargetDateDraft(e.target.value);
+                      setTargetGoalErrors((p) => ({ ...p, targetDate: undefined }));
+                    }}
+                  />
+                  {targetGoalErrors.targetDate && (
+                    <span className="field-error" role="alert">
+                      {targetGoalErrors.targetDate}
+                    </span>
+                  )}
+                </div>
+                <div className="field">
+                  <label htmlFor="target-page-time-input" className="field-label">
+                    Target Time
+                  </label>
+                  <input
+                    id="target-page-time-input"
+                    type="time"
+                    className="input mono"
+                    value={targetTimeDraft}
+                    onChange={(e) => setTargetTimeDraft(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="target-page-hours-input" className="field-label">
+                    Goal Hours
+                  </label>
+                  <input
+                    id="target-page-hours-input"
+                    type="number"
+                    min="1"
+                    max="2000"
+                    step="0.5"
+                    className={`input mono ${targetGoalErrors.targetTotalHours ? 'input--error' : ''}`}
+                    value={targetHoursDraft}
+                    onChange={(e) => {
+                      setTargetHoursDraft(e.target.value);
+                      setTargetGoalErrors((p) => ({ ...p, targetTotalHours: undefined }));
+                    }}
+                  />
+                  {targetGoalErrors.targetTotalHours && (
+                    <span className="field-error" role="alert">
+                      {targetGoalErrors.targetTotalHours}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.45rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setIsEditingGoal(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Save Target
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+
+      <section
+        id="syllabus"
+        className="card"
+        aria-label="Target subjects and current status"
+      >
+        <div className="card-header">
+          <div>
+            <p className="card-eyebrow">Confidence-Weighted Status</p>
+            <h2 className="card-title">Target Subjects &amp; Status</h2>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+            <span
+              className={`pill-tag mono ${
+                summary.overallReadinessPercent >= 75
+                  ? 'pill-tag--lime'
+                  : summary.highPriorityTopics.length > 0
+                    ? 'pill-tag--coral'
+                    : 'pill-tag--cobalt'
+              }`}
+              data-testid="syllabus-readiness-percent"
+            >
+              <BookOpenCheck size={12} />
+              {summary.overallReadinessPercent}% Ready
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setIsAddOpen((prev) => !prev)}
+              aria-expanded={isAddOpen}
+            >
+              {isAddOpen ? <X size={13} /> : <Plus size={13} />}
+              {isAddOpen ? 'Close' : 'Add Subject Target'}
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* Overall Readiness Bar + Per-Subject Rollups */}
       {summary.totalTopics > 0 && (
@@ -395,13 +640,13 @@ export function SyllabusTracker({
         <div className="empty-state">
           <p style={{ margin: 0, fontWeight: 700, fontSize: '0.94rem' }}>
             {summary.totalTopics === 0
-              ? 'No syllabus topics added yet.'
+              ? 'No target subjects or milestones added yet.'
               : 'No high-priority revision topics right now.'}
           </p>
           <p className="metric-sub" style={{ margin: 0, fontSize: '0.82rem' }}>
             {summary.totalTopics === 0
-              ? 'Click "Add Topic" to track chapters and link them with your study confidence.'
-              : 'All tracked chapters are on schedule.'}
+              ? 'Click "Add Subject Target" to add subjects or topics and track their current status.'
+              : 'All tracked target items are on schedule.'}
           </p>
         </div>
       ) : (
@@ -559,6 +804,7 @@ export function SyllabusTracker({
           })}
         </div>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
