@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StudyLog, SyllabusItem, SyllabusSubject } from '../types/study';
-import { computeDailyBalanceClock } from '../hooks/useStudyRoomTimer';
+import { computeDailyBalanceClock, formatStopwatchParts } from '../hooks/useStudyRoomTimer';
 import {
   addDaysISO,
   diffCalendarDays,
@@ -444,5 +444,10 @@ describe('subjectCatalog track & stream resolver', () => {
     expect(richAlerts.some((a) => a.category === 'daily')).toBe(true);
     expect(richAlerts.some((a) => a.id === 'untouched-subjects' && a.message.includes('Mathematics'))).toBe(true);
     expect(richAlerts.some((a) => a.id === 'weekly-subject-skew' && a.message.includes('Physics'))).toBe(true);
+
+    // Floating clock compact format omits hour digits until >= 1h, then widens smoothly to H:MM:SS
+    expect(formatStopwatchParts(42 * 1000).compact).toBe('00:42');
+    expect(formatStopwatchParts((59 * 60 + 59) * 1000).compact).toBe('59:59');
+    expect(formatStopwatchParts(3605 * 1000).compact).toBe('1:00:05');
   });
 });

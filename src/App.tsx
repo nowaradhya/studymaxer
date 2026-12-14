@@ -170,9 +170,7 @@ export function App() {
   const buildInfo = useMemo(() => getBuildMetadata(), []);
   const { theme, toggleTheme } = useTheme();
   const studyRoom = useStudyRoomTimer();
-  const studyRoomParts = formatStopwatchParts(studyRoom.elapsedMs);
-  const studyRoomClock = studyRoomParts.compact;
-  const studyRoomFullClock = studyRoomParts.full;
+  const studyRoomClock = formatStopwatchParts(studyRoom.elapsedMs).compact;
 
   const {
     canOneClickInstall,
@@ -339,7 +337,7 @@ export function App() {
 
   const externalPip = useExternalFloatingPip({
     status: studyRoom.status,
-    clockText: studyRoomFullClock,
+    clockText: studyRoomClock,
     onTogglePause: () => studyRoom.toggle(true),
     onStopAndRedirect: handleStopAndRedirectToStudy,
   });
@@ -353,9 +351,9 @@ export function App() {
     if (typeof document === 'undefined') return;
     document.title =
       studyRoom.hasSession && route !== 'landing'
-        ? `${studyRoomFullClock} · Study Maxer`
+        ? `${studyRoomClock} · Study Maxer`
         : 'Study Maxer — Smart Study Planner';
-  }, [studyRoom.hasSession, studyRoomFullClock, route]);
+  }, [studyRoom.hasSession, studyRoomClock, route]);
 
   const handleLogin = useCallback(
     (profile: StudentProfile, options?: { syncWeeklyFromDaily?: boolean }) => {

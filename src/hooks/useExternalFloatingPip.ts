@@ -29,15 +29,21 @@ function drawPureClockCanvas(
   isDark: boolean,
   isPaused: boolean,
 ): void {
+  ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = isDark ? '#09090b' : '#ffffff';
   ctx.fillRect(0, 0, width, height);
 
+  const pad = 6;
+  const radius = (height - pad * 2) / 2;
   ctx.strokeStyle = isPaused ? '#f59e0b' : '#c8ff29';
   ctx.lineWidth = 4;
-  ctx.strokeRect(4, 4, width - 8, height - 8);
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, width - pad * 2, height - pad * 2, radius);
+  ctx.stroke();
 
   ctx.fillStyle = isDark ? '#f4f4f5' : '#09090b';
-  ctx.font = '800 54px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  const fontSize = clockText.length > 5 ? 46 : 54;
+  ctx.font = `800 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(clockText, width / 2, height / 2);
@@ -218,7 +224,11 @@ export function useExternalFloatingPip({
     if (docPip && typeof docPip.requestWindow === 'function') {
       try {
         closeExternalFloating();
-        const pipWin = await docPip.requestWindow({ width: 210, height: 96 });
+        const isLongClock = clockRef.current.length > 5;
+        const pipWin = await docPip.requestWindow({
+          width: isLongClock ? 156 : 128,
+          height: 58,
+        });
         docPipWindowRef.current = pipWin;
         menuOpenRef.current = false;
 
@@ -228,25 +238,35 @@ export function useExternalFloatingPip({
           * { box-sizing: border-box; margin: 0; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
           html, body {
             width: 100%; height: 100%;
-            background: ${isDark ? '#09090b' : '#ffffff'};
+            background: ${isDark ? '#09090b' : '#f4f4f0'};
             color: ${isDark ? '#f4f4f5' : '#09090b'};
             display: flex; align-items: center; justify-content: center;
-            overflow: hidden; user-select: none;
+            padding: 4px; overflow: hidden; user-select: none;
           }
           #sm-pip-shell {
-            width: 100%; height: 100%;
-            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
-            border: 2px solid #c8ff29; border-radius: 10px;
-            padding: 8px;
+            width: fit-content; max-width: 100%; min-width: 0;
+            max-height: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 6px;
+            background: ${isDark ? '#111114' : '#ffffff'};
+            border: 1.5px solid #c8ff29;
+            border-radius: 999px;
+            padding: 6px 14px;
+            transition: border-radius 0.16s ease, padding 0.16s ease;
+          }
+          #sm-pip-shell.is-menu-open {
+            border-radius: 18px;
+            padding: 8px 12px;
           }
           #sm-pip-shell.is-paused { border-color: #f59e0b; }
           #sm-pip-clock {
             background: transparent; border: none; color: inherit; cursor: pointer;
-            font-size: 28px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
-            line-height: 1; padding: 4px 10px;
+            font-size: clamp(16px, 26vmin, 26px); font-weight: 800; letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap;
           }
           #sm-pip-actions {
-            display: none; align-items: center; gap: 6px;
+            display: none; align-items: center; justify-content: center;
+            gap: 6px; flex-wrap: nowrap; max-width: 100%;
           }
           #sm-pip-shell.is-menu-open #sm-pip-actions {
             display: flex;
@@ -254,8 +274,9 @@ export function useExternalFloatingPip({
           .pip-btn {
             border: 1.5px solid ${isDark ? '#3f3f46' : '#09090b'};
             border-radius: 999px;
-            padding: 4px 11px;
-            font-size: 11px; font-weight: 700; cursor: pointer;
+            padding: 4px 10px;
+            font-size: clamp(10px, 11vh, 12px); font-weight: 700; cursor: pointer;
+            white-space: nowrap; flex-shrink: 0;
           }
           #sm-pip-pause {
             background: ${isDark ? '#18181b' : '#f4f4f5'};
@@ -304,6 +325,15 @@ export function useExternalFloatingPip({
         clockBtn.addEventListener('click', () => {
           menuOpenRef.current = !menuOpenRef.current;
           shell.classList.toggle('is-menu-open', menuOpenRef.current);
+          try {
+            if (menuOpenRef.current && (pipWin.innerWidth < 176 || pipWin.innerHeight < 92)) {
+              pipWin.resizeTo(Math.max(180, pipWin.outerWidth), Math.max(106, pipWin.outerHeight));
+            } else if (!menuOpenRef.current && pipWin.outerHeight <= 120) {
+              pipWin.resizeTo(clockRef.current.length > 5 ? 168 : 138, 76);
+            }
+          } catch {
+            // Browser may lock PiP programmatic resize on some OSes; fluid clamp CSS handles it cleanly
+          }
         });
 
         pauseBtn.addEventListener('click', (ev) => {

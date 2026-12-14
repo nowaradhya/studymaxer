@@ -50,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds v3.2.2 + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.2');
+    // Footer holds v3.2.3 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.3');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -472,11 +472,11 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });
     expect(within(activeFsOverlay).getByTestId('study-fs-status')).toHaveTextContent(/Paused/i);
 
-    // Float Timer minimizes Fullscreen and shows ultra-minimal pure-time Floating Timer (clock only)
+    // Float Timer minimizes Fullscreen and shows ultra-minimal pure-time Floating Timer (MM:SS only under 1h)
     fireEvent.click(screen.getByTestId('study-fs-float-btn'));
     expect(screen.queryByTestId('study-fullscreen-overlay')).not.toBeInTheDocument();
     const floating = screen.getByTestId('floating-study-timer');
-    expect(floating).toHaveTextContent('00:00:00');
+    expect(screen.getByTestId('floating-timer-clock')).toHaveTextContent(/^00:00$/);
     expect(floating).not.toHaveTextContent('Science');
     expect(screen.queryByTestId('floating-timer-actions')).not.toBeInTheDocument();
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pause, Play, Square } from 'lucide-react';
 import type { StudyRoomStatus } from '../hooks/useStudyRoomTimer';
 import { formatStopwatchParts } from '../hooks/useStudyRoomTimer';
@@ -12,10 +12,10 @@ interface FloatingStudyTimerProps {
 }
 
 /**
- * Ultra-minimalist cross-device floating timer:
- * - Displays ONLY the current elapsed clock at rest.
- * - Clicking/tapping toggles Pause/Resume and Stop (which redirects to subject selection).
- * - Supports pointer/touch dragging across desktop and mobile viewports.
+ * Ultra-minimalist cross-device floating capsule timer:
+ * - Shows ONLY the compact elapsed time (`MM:SS` under 1h, expanding cleanly to `H:MM:SS` at >= 1h).
+ * - Rounded capsule outline hugs the clock tightly with zero wasted horizontal space.
+ * - Clicking/tapping opens non-clipping Pause/Resume and Stop controls, auto-clamped inside viewport bounds.
  */
 export function FloatingStudyTimer({
   status,
@@ -37,6 +37,30 @@ export function FloatingStudyTimer({
 
   const clock = formatStopwatchParts(elapsedMs);
 
+  const clampOffsetToViewport = useCallback((candidateX: number, candidateY: number) => {
+    if (typeof window === 'undefined') return { x: candidateX, y: candidateY };
+    const pill = pillRef.current;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = pill?.offsetWidth ?? 140;
+    const h = pill?.offsetHeight ?? 48;
+    const isDesktop = vw >= 900;
+    const bottomReserve = isDesktop ? 24 : 84;
+    const minX = -(vw - w - 16);
+    const maxX = 4;
+    const minY = -(vh - h - bottomReserve - 12);
+    const maxY = 12;
+    return {
+      x: Math.max(Math.min(minX, 0), Math.min(maxX, candidateX)),
+      y: Math.max(Math.min(minY, 0), Math.min(maxY, candidateY)),
+    };
+  }, []);
+
+  // Re-clamp smoothly whenever menu opens/closes, hour digit rolls in, or viewport resizes
+  useEffect(() => {
+    setOffset((prev) => clampOffsetToViewport(prev.x, prev.y));
+  }, [menuOpen, clock.compact.length, clampOffsetToViewport]);
+
   useEffect(() => {
     const handleResize = () => setOffset({ x: 0, y: 0 });
     window.addEventListener('resize', handleResize);
@@ -51,19 +75,9 @@ export function FloatingStudyTimer({
       if (Math.abs(dx) >= 6 || Math.abs(dy) >= 6) {
         dragRef.current.moved = true;
       }
-      const pill = pillRef.current;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const w = pill?.offsetWidth ?? 160;
-      const h = pill?.offsetHeight ?? 52;
-      const minX = -(vw - w - 16);
-      const maxX = 8;
-      const minY = -(vh - h - 96);
-      const maxY = 16;
-      setOffset({
-        x: Math.max(minX, Math.min(maxX, dragRef.current.originX + dx)),
-        y: Math.max(minY, Math.min(maxY, dragRef.current.originY + dy)),
-      });
+      setOffset(
+        clampOffsetToViewport(dragRef.current.originX + dx, dragRef.current.originY + dy),
+      );
     };
 
     const handlePointerUp = () => {
@@ -78,7 +92,7 @@ export function FloatingStudyTimer({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, []);
+  }, [clampOffsetToViewport]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
@@ -105,7 +119,7 @@ export function FloatingStudyTimer({
     <ModalPortal>
       <aside
         ref={pillRef}
-        className={`floating-study-pill floating-study-pill--pure ${status === 'running' ? 'is-running' : ''}`}
+        className={`floating-study-pill floating-study-pill--pure ${status === 'running' ? 'is-running' : ''} ${menuOpen ? 'is-menu-open' : ''}`}
         style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
         aria-label="Floating study timer"
         data-testid="floating-study-timer"
@@ -118,7 +132,7 @@ export function FloatingStudyTimer({
           aria-expanded={menuOpen}
           data-testid="floating-timer-clock"
         >
-          {clock.full}
+          {clock.compact}
         </button>
 
         {menuOpen && (
@@ -126,7 +140,7 @@ export function FloatingStudyTimer({
             <button
               type="button"
               data-floating-action="true"
-              className="btn btn-sm"
+              className="btn btn-sm floating-action-btn"
               onClick={() => onTogglePause()}
               data-testid="floating-pause-btn"
             >
@@ -136,7 +150,7 @@ export function FloatingStudyTimer({
             <button
               type="button"
               data-floating-action="true"
-              className="btn btn-lime btn-sm"
+              className="btn btn-lime btn-sm floating-action-btn"
               onClick={() => {
                 setMenuOpen(false);
                 onStopAndRedirect();
