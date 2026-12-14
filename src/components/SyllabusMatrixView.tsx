@@ -10,7 +10,6 @@ import {
   Copy,
   Download,
   FileText,
-  Layers,
   Plus,
   Search,
   Share2,
@@ -563,33 +562,6 @@ export function SyllabusMatrixView({
     }
   };
 
-  const handleSeedFromProfileSubjects = () => {
-    const res = validateTargetGoalInput(targetDateDraft, targetHoursDraft);
-    if (res.isValid && res.parsed && !targetGoal) {
-      onUpdateTargetGoal({
-        targetTitle: targetTitleDraft.trim() || profile.className || 'Exam Target',
-        targetDate: res.parsed.targetDate,
-        targetTime: targetTimeDraft || '09:00',
-        targetTotalHours: res.parsed.targetTotalHours,
-      });
-    }
-    const seeded: SyllabusSubject[] = profile.subjects.map((subName) => ({
-      id: makeId('subj'),
-      name: subName,
-      chapters: [
-        {
-          id: makeId('ch'),
-          title: 'Unit 1: Core Fundamentals',
-          theoryDone: false,
-          practiceDone: false,
-          topics: [],
-          isSample: false,
-        },
-      ],
-    }));
-    onChangeSubjects(seeded, `Initialized ${seeded.length} subjects`);
-  };
-
   const aiPromptText = useMemo(
     () => buildAiSyllabusPrompt(profile.className, profile.subjects, targetTitleDraft),
     [profile.className, profile.subjects, targetTitleDraft],
@@ -823,18 +795,8 @@ export function SyllabusMatrixView({
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
-              {profile.subjects.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={handleSeedFromProfileSubjects}
-                >
-                  <Layers size={13} />
-                  Quick-Start with My {profile.subjects.length} Subjects
-                </button>
-              )}
-              <button type="submit" className="btn btn-launch" style={{ marginLeft: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button type="submit" className="btn btn-launch">
                 <Target size={15} />
                 Set Target &amp; Unlock Syllabus
               </button>

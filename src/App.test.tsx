@@ -150,11 +150,12 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(screen.getByText(/Target Subjects & Status/i)).toBeInTheDocument();
     expect(screen.queryByText(/Target & Pace/i)).not.toBeInTheDocument();
 
-    // Opening Syllabus before onboarding shows setup gate + Copy AI Prompt (no empty window)
+    // Opening Syllabus before onboarding shows setup gate + Copy AI Prompt (no empty window, no Quick-Start shortcut)
     openView(/Syllabus/i);
     const gate = screen.getByTestId('syllabus-onboarding-gate');
     expect(gate).toBeInTheDocument();
     expect(within(gate).getByRole('button', { name: /Copy AI Prompt/i })).toBeInTheDocument();
+    expect(within(gate).queryByRole('button', { name: /Quick-Start/i })).not.toBeInTheDocument();
 
     fireEvent.change(within(gate).getByLabelText(/Exam \/ Target Name/i), {
       target: { value: 'Board Finals' },
