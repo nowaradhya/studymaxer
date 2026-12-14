@@ -31,6 +31,7 @@ import { SubjectChart } from './components/SubjectChart';
 import { SubjectPickerModal } from './components/SubjectPickerModal';
 import { SyllabusMatrixView } from './components/SyllabusMatrixView';
 import { SyllabusTracker } from './components/SyllabusTracker';
+import { TotalResetModal } from './components/TotalResetModal';
 import { Weekly3DTracker } from './components/Weekly3DTracker';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { useTheme } from './hooks/useTheme';
@@ -63,6 +64,8 @@ import {
   DEFAULT_WEEKLY_GOAL_HOURS,
   hasPersistedMainProfile,
   loadPlannerState,
+  MAIN_STORAGE_KEY,
+  SAMPLE_STORAGE_KEY,
   savePlannerState,
 } from './utils/storage';
 import { calculateSyllabusMatrixMetrics } from './utils/syllabusEngine';
@@ -143,6 +146,7 @@ export function App() {
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
   const [isDpModalOpen, setIsDpModalOpen] = useState(false);
   const [isSyllabusGuideOpen, setIsSyllabusGuideOpen] = useState(false);
+  const [isTotalResetModalOpen, setIsTotalResetModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -585,6 +589,33 @@ export function App() {
     showToast('Cleared all study data');
   }, [showToast]);
 
+  const handleTotalReset = useCallback(() => {
+    try {
+      window.localStorage.removeItem(MAIN_STORAGE_KEY);
+      window.localStorage.removeItem(SAMPLE_STORAGE_KEY);
+      window.sessionStorage.removeItem('studymaxer_focus_timer_v1');
+    } catch {
+      // Ignore storage failures
+    }
+    const wiped: PersistedState = {
+      version: 1,
+      hasInitialized: true,
+      profile: null,
+      weeklyGoalHours: DEFAULT_WEEKLY_GOAL_HOURS,
+      logs: [],
+      syllabusItems: [],
+      syllabusSubjects: [],
+      targetGoal: null,
+      uiState: {},
+    };
+    savePlannerState(mode, wiped);
+    setPlannerState(wiped);
+    setIsSubjectModalOpen(false);
+    setIsDpModalOpen(false);
+    setIsSyllabusGuideOpen(false);
+    showToast('All app data permanently reset');
+  }, [mode, showToast]);
+
   const handleLoadSampleSessions = useCallback(() => {
     const freshToday = getLocalISODate();
     setPlannerState((prev) => ({
@@ -961,20 +992,15 @@ export function App() {
               <Home size={12} />
               Home
             </button>
-            {(plannerState.logs.length > 0 ||
-              plannerState.syllabusItems.length > 0 ||
-              plannerState.syllabusSubjects.length > 0 ||
-              plannerState.targetGoal !== null) && (
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                style={{ flex: 1 }}
-                onClick={handleClearAll}
-              >
-                <Trash2 size={12} />
-                Clear
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              style={{ flex: 1 }}
+              onClick={() => setIsTotalResetModalOpen(true)}
+            >
+              <Trash2 size={12} />
+              Total Reset
+            </button>
           </div>
 
           <div className="sidebar-version mono" data-testid="app-version-meta">
@@ -1280,9 +1306,18 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile subtle attribution + version bar */}
+        {/* Mobile subtle attribution + Total Reset + version bar */}
         <footer className="mobile-footer-meta mono">
           <span>{buildInfo.version}</span>
+          <button
+            type="button"
+            className="btn btn-danger btn-sm"
+            style={{ padding: '0.2rem 0.55rem', fontSize: '0.7rem' }}
+            onClick={() => setIsTotalResetModalOpen(true)}
+          >
+            <Trash2 size={11} />
+            Total Reset
+          </button>
           <span>
             by{' '}
             <a
@@ -1341,6 +1376,12 @@ export function App() {
         studentName={plannerState.profile.name}
         onClose={() => setIsDpModalOpen(false)}
         onSaveAvatar={handleSaveAvatar}
+      />
+
+      <TotalResetModal
+        isOpen={isTotalResetModalOpen}
+        onClose={() => setIsTotalResetModalOpen(false)}
+        onConfirmTotalReset={handleTotalReset}
       />
 
       {/* Post-Onboarding Target & Syllabus Setup Guide Modal */}

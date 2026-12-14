@@ -353,4 +353,34 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(screen.queryByRole('heading', { name: /Study\s*Sharper\./i })).not.toBeInTheDocument();
     expect(screen.getAllByText(/Riya/i).length).toBeGreaterThan(0);
   });
+
+  it('requires double confirmation to Total Reset all app data cleanly', () => {
+    window.history.replaceState({}, '', '/app');
+    render(<App />);
+    signInWithNameAndClass('Riya', 'Class 10');
+
+    const guideDialog = screen.getByRole('dialog', { name: /Set Target & Add Syllabus/i });
+    fireEvent.click(within(guideDialog).getByRole('button', { name: /^Later$/i }));
+
+    // Trigger Total Reset -> Confirmation Step 1
+    fireEvent.click(screen.getAllByRole('button', { name: /Total Reset/i })[0]);
+    const resetStep1 = screen.getByRole('dialog', { name: /Reset All App Data\?/i });
+    expect(resetStep1).toBeInTheDocument();
+    fireEvent.click(within(resetStep1).getByRole('button', { name: /Continue/i }));
+
+    // Confirmation Step 2: Erase button must stay disabled until checkbox is ticked
+    const resetStep2 = screen.getByRole('dialog', { name: /Final Confirmation/i });
+    const eraseBtn = within(resetStep2).getByRole('button', { name: /Erase Everything/i });
+    expect(eraseBtn).toBeDisabled();
+
+    fireEvent.click(within(resetStep2).getByRole('checkbox'));
+    expect(eraseBtn).toBeEnabled();
+    fireEvent.click(eraseBtn);
+
+    // Profile & data wiped -> user returns cleanly to Name & Class onboarding
+    expect(screen.getByLabelText(/Your Name/i)).toBeInTheDocument();
+    const persisted = JSON.parse(window.localStorage.getItem(MAIN_STORAGE_KEY) || '{}');
+    expect(persisted.profile).toBeNull();
+    expect(persisted.logs).toHaveLength(0);
+  });
 });
