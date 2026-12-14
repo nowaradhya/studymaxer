@@ -1,12 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import App from './App';
+import { initSilentUpdater } from './utils/silentUpdater';
 import './styles.css';
 
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  registerSW({ immediate: true });
-}
+initSilentUpdater();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
