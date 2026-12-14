@@ -12,13 +12,17 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ## Screenshots
 
-### Minimalist Interactive Landing Page (`1440×900` Light Mode & `390×844` Mobile)
+### Minimalist Interactive Landing Page (`1440×900` Desktop Dark Mode & `390×844` Mobile)
 ![Study Maxer Landing Page](./docs/landing-desktop.png)
 ![Study Maxer Mobile Landing Hero](./docs/landing-mobile.png)
 ![Study Maxer Mobile Compact Feature Tiles](./docs/landing-mobile-tiles.png)
 
-### App Shell — Overview Dashboard (Dark Mode)
+### App Shell — Overview Dashboard & Home Study Launcher (Dark Mode)
 ![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
+
+### Live Study Room — Open Stopwatch, Spacebar Control & End-Session Prompt
+![Study Maxer Live Study Room](./docs/study-room-desktop.png)
+![Study Maxer End-Session Log Prompt](./docs/study-room-modal.png)
 
 ### Target & Subject Status View
 ![Study Maxer Target View](./docs/target-desktop.png)
@@ -35,21 +39,24 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ### Offline Display Picture (DP) Crop, Rotate & Zoom Editor
 ![Study Maxer DP Editor](./docs/dp-editor-modal.png)
 
-### Mobile Overview & Syllabus (`390×844` — 5-Tab Navigation)
+### Mobile Overview, Study Prompt & Syllabus (`390×844` — 6-Tab Navigation)
 ![Study Maxer Mobile Overview](./docs/mobile-overview.png)
+![Study Maxer Mobile Study Prompt](./docs/study-room-modal-mobile.png)
 ![Study Maxer Mobile Syllabus](./docs/mobile-syllabus.png)
 
 ---
 
 ## Live Routes & Capabilities
 
-- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Target & DP** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version + attribution footer.
+- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Study Room** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version (`v3.1.7`) + attribution footer. Returning signed-in users open `/app` directly.
 - **Smart Class, Stream & Exam Onboarding (`/app`, `/demo`, `/sample`)**:
+  - **Daily Study Goal (`3h/day` Default)**: Sets a flexible daily target (`3h/day` default, deriving weekly goal `21h` and default exam hours) editable anytime in Profile or separately on the Weekly Goal card.
   - **Class 1–10**: Automatically opens a subject customizer popup with grade-appropriate subjects where students can add or remove subjects.
   - **Class 11–12**: Prompts for **Stream** (`Science (PCM)`, `Science (PCB)`, `Commerce`, `Humanities / Arts`) and loads matching subjects for customization.
   - **Popular Exams & Custom Tracks**: Supports `JEE`, `NEET`, `UPSC`, `CUET`, `SSC / Banking`, `GATE / B.Tech`, `CAT / MBA`, `CA Foundation`, and `CLAT`—or leaves unknown/blank tracks open for free custom subject entry.
   - Zero passwords or external accounts; stored locally in `localStorage` and editable anytime via **Subjects**.
-- **One-Click Install & 100% Offline**: Install directly onto mobile or desktop via the **Install** prompt and run completely offline via Workbox Service Worker precaching.
+- **One-Click Install, Silent Zero-Flicker Updates & 100% Offline**: Install directly onto mobile or desktop via the **Install** prompt, run offline via Workbox Service Worker precaching, and pick up published updates silently without visual flicker.
+- **Double-Confirmation Total Reset**: Wipe all saved profile, study log, target, and syllabus data cleanly with a two-step confirmation + acknowledgment checkbox.
 - **Dark & Light Theme Toggle**: Defaults to obsidian Dark Mode (`data-theme="dark"`) with an instant Sun/Moon toggle persisted across sessions.
 
 ---
@@ -72,7 +79,12 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
   - **Weekly target shortfall / completion** calculated from the rolling 7-day window.
   - **Low-confidence spotlight**, **target-date burn rate pacing**, and **high-priority syllabus revision alerts**.
 
-### Advanced Features
+### Live Study Environment & Advanced Features
+- **Live Study Room (Directly Below Overview & `Start Study` Home Shortcut)**:
+  - **Open-Ended Session Stopwatch**: Sit down and hit **Start Study** immediately without needing to pre-set a duration limit.
+  - **Desktop Spacebar Shortcut**: Press `Space` on your laptop keyboard to start, pause, or resume your live session cleanly (safely ignored while typing in form inputs/modals).
+  - **Pause, Resume, Reset & Cross-Tab Persistence**: Timer keeps ticking accurately across tab switches via `sessionStorage` and displays live elapsed time on the navigation item.
+  - **End-Session Auto-Log Prompt ("What did you study?")**: Clicking **Stop & Log** opens a centered modal showing exact recorded time (`HH:MM:SS`) and automatically fills **Minutes Studied** alongside **Date**, **Subject** (presets or custom), and **Confidence (1–5)**—updating Overview analytics, charts, streaks, smart alerts, and History immediately.
 - **Target Subjects & Status View**: Add subjects or target milestones (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`) with confidence-weighted readiness % and automatic **High-Priority Revision** callouts.
 - **Syllabus Setup Gate & 1-Click AI Prompt Helper**:
   - After initial Name & Class onboarding, a quick guide explains how to set your main Exam Target and import your syllabus—leaving a **`NEW`** notification pill on the **Syllabus** tab until configured (preventing empty screens).

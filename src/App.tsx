@@ -5,6 +5,7 @@ import {
   Camera,
   CheckCircle2,
   Download,
+  Headphones,
   History,
   Home,
   LayoutDashboard,
@@ -29,6 +30,7 @@ import { ProfileOnboarding } from './components/ProfileOnboarding';
 import { ProfileSettingsModal } from './components/ProfileSettingsModal';
 import { StudyEntryForm } from './components/StudyEntryForm';
 import { StudyHistory } from './components/StudyHistory';
+import { StudyRoomView } from './components/StudyRoomView';
 import { SubjectChart } from './components/SubjectChart';
 import { SubjectPickerModal } from './components/SubjectPickerModal';
 import { SyllabusMatrixView } from './components/SyllabusMatrixView';
@@ -36,6 +38,7 @@ import { SyllabusTracker } from './components/SyllabusTracker';
 import { TotalResetModal } from './components/TotalResetModal';
 import { Weekly3DTracker } from './components/Weekly3DTracker';
 import { usePwaInstall } from './hooks/usePwaInstall';
+import { formatStopwatchParts, useStudyRoomTimer } from './hooks/useStudyRoomTimer';
 import { useTheme } from './hooks/useTheme';
 import type {
   AppMode,
@@ -159,6 +162,8 @@ export function App() {
   const toastTimerRef = useRef<number | null>(null);
   const buildInfo = useMemo(() => getBuildMetadata(), []);
   const { theme, toggleTheme } = useTheme();
+  const studyRoom = useStudyRoomTimer();
+  const studyRoomClock = formatStopwatchParts(studyRoom.elapsedMs).compact;
 
   const {
     canOneClickInstall,
@@ -631,10 +636,12 @@ export function App() {
   }, [showToast]);
 
   const handleTotalReset = useCallback(() => {
+    studyRoom.reset();
     try {
       window.localStorage.removeItem(MAIN_STORAGE_KEY);
       window.localStorage.removeItem(SAMPLE_STORAGE_KEY);
       window.sessionStorage.removeItem('studymaxer_focus_timer_v1');
+      window.sessionStorage.removeItem('studymaxer_study_room_v1');
     } catch {
       // Ignore storage failures
     }
@@ -655,7 +662,7 @@ export function App() {
     setIsDpModalOpen(false);
     setIsSyllabusGuideOpen(false);
     showToast('All app data permanently reset');
-  }, [mode, showToast]);
+  }, [mode, showToast, studyRoom]);
 
   const handleLoadSampleSessions = useCallback(() => {
     const freshToday = getLocalISODate();
@@ -834,6 +841,13 @@ export function App() {
       label: 'Overview',
       shortLabel: 'Home',
       icon: LayoutDashboard,
+    },
+    {
+      id: 'study',
+      label: 'Study Room',
+      shortLabel: 'Study',
+      badge: studyRoom.hasSession ? studyRoomClock : undefined,
+      icon: Headphones,
     },
     {
       id: 'target',
@@ -1248,9 +1262,12 @@ export function App() {
               dailyGoalHours={
                 plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS
               }
+              studyRoomHasSession={studyRoom.hasSession}
+              studyRoomClock={studyRoomClock}
               onUpdateGoal={handleUpdateGoal}
               onUpdateTargetGoal={handleUpdateTargetGoal}
               onQuickLogSubject={handleQuickLogSubject}
+              onOpenStudyRoom={() => handleSelectView('study')}
               onOpenSyllabus={() => handleSelectView('syllabus')}
               onOpenProfileSettings={() => setIsProfileModalOpen(true)}
             />
@@ -1262,6 +1279,28 @@ export function App() {
                 onScopeChange={(nextScope) => updateUiState({ chartScope: nextScope })}
               />
             </div>
+          </div>
+        )}
+
+        {activeView === 'study' && (
+          <div className="animate-view">
+            <StudyRoomView
+              isActive={activeView === 'study'}
+              status={studyRoom.status}
+              elapsedMs={studyRoom.elapsedMs}
+              selectedSubject={studyRoom.selectedSubject}
+              subjectPresets={plannerState.profile.subjects}
+              dailyGoalHours={
+                plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS
+              }
+              onSelectSubject={studyRoom.setSelectedSubject}
+              onStart={studyRoom.start}
+              onPause={studyRoom.pause}
+              onToggle={studyRoom.toggle}
+              onReset={studyRoom.reset}
+              onAddSession={handleAddSession}
+              onOpenHistory={() => handleSelectView('history')}
+            />
           </div>
         )}
 
@@ -1429,6 +1468,9 @@ export function App() {
                 <span className="mobile-nav-new-pill mono" aria-label="New feature">
                   NEW
                 </span>
+              )}
+              {item.id === 'study' && studyRoom.isRunning && (
+                <span className="mobile-nav-live-dot" aria-label="Study timer live" />
               )}
               <Icon size={14} />
               {item.shortLabel}

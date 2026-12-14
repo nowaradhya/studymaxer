@@ -6,8 +6,10 @@ import {
   CalendarClock,
   CheckCircle2,
   Flame,
+  Headphones,
   Info,
   Pencil,
+  Play,
   Target,
   Trash2,
   Zap,
@@ -33,9 +35,12 @@ interface DashboardOverviewProps {
   syllabusReadinessPercent: number;
   syllabusTotalTopics: number;
   dailyGoalHours?: number;
+  studyRoomHasSession?: boolean;
+  studyRoomClock?: string;
   onUpdateGoal: (newGoalHours: number) => void;
   onUpdateTargetGoal: (goal: TargetGoal | null) => void;
   onQuickLogSubject: (subject: string) => void;
+  onOpenStudyRoom?: () => void;
   onOpenSyllabus?: () => void;
   onOpenProfileSettings?: () => void;
 }
@@ -49,9 +54,12 @@ export function DashboardOverview({
   syllabusReadinessPercent,
   syllabusTotalTopics,
   dailyGoalHours,
+  studyRoomHasSession,
+  studyRoomClock,
   onUpdateGoal,
   onUpdateTargetGoal,
   onQuickLogSubject,
+  onOpenStudyRoom,
   onOpenSyllabus,
   onOpenProfileSettings,
 }: DashboardOverviewProps) {
@@ -112,6 +120,33 @@ export function DashboardOverview({
 
   return (
     <section id="dashboard" aria-label="Study dashboard overview" className="dashboard-stack">
+      {onOpenStudyRoom && (
+        <div className="study-home-launcher">
+          <div className="study-home-launcher-copy">
+            <span className="study-home-icon" aria-hidden="true">
+              <Headphones size={16} />
+            </span>
+            <div>
+              <strong>Live Study Room</strong>
+              <span>
+                {studyRoomHasSession
+                  ? `Session timer active (${studyRoomClock}) — jump back in anytime.`
+                  : 'Sit down and start immediately without pre-setting duration. Spacebar controls.'}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={onOpenStudyRoom}
+            data-testid="overview-open-study-btn"
+          >
+            <Play size={13} />
+            {studyRoomHasSession ? `Resume ${studyRoomClock}` : 'Start Study'}
+          </button>
+        </div>
+      )}
+
       <div className="kpi-grid">
         {/* KPI 1 & 4: Rolling 7-Day Total & Weekly Goal Progress */}
         <article className="card">

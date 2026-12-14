@@ -5,12 +5,12 @@ import {
   BellRing,
   BookOpenCheck,
   Box,
-  Camera,
   Check,
   CheckCircle2,
   Circle,
   Download,
   GraduationCap,
+  Headphones,
   Moon,
   Play,
   Sun,
@@ -21,7 +21,6 @@ import {
 import { useScrollReveal } from '../hooks/useScrollReveal';
 import type { ThemeMode } from '../hooks/useTheme';
 import { getBuildMetadata } from '../utils/buildInfo';
-import { getDeterministicCartoonAvatar } from '../utils/cartoonAvatars';
 
 interface LandingPageProps {
   onOpenApp: () => void;
@@ -89,11 +88,11 @@ const ALL_APP_TILES = [
     summary: 'Flags unstudied subjects, weekly goal shortfalls & low confidence.',
   },
   {
-    id: 'dp',
-    icon: Camera,
+    id: 'study',
+    icon: Headphones,
     tag: '07',
-    title: 'DP Studio',
-    summary: 'Crop, rotate & zoom your photo offline or pick built-in cartoon avatars.',
+    title: 'Live Study Room',
+    summary: 'Open-ended Spacebar stopwatch: pause, resume & auto-log what you studied.',
   },
   {
     id: 'offline',
@@ -115,7 +114,7 @@ export function LandingPage({
 }: LandingPageProps) {
   const buildInfo = getBuildMetadata();
   const [wordIndex, setWordIndex] = useState(0);
-  const [previewTab, setPreviewTab] = useState<'pulse' | 'syllabus' | 'dp'>('pulse');
+  const [previewTab, setPreviewTab] = useState<'pulse' | 'syllabus' | 'study'>('pulse');
   const [demoTheoryDone, setDemoTheoryDone] = useState(true);
   const [demoPracticeDone, setDemoPracticeDone] = useState(false);
   const [activeTileId, setActiveTileId] = useState<string>('target');
@@ -253,11 +252,11 @@ export function LandingPage({
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={previewTab === 'dp'}
-                      className={`segmented-btn ${previewTab === 'dp' ? 'is-active' : ''}`}
-                      onClick={() => setPreviewTab('dp')}
+                      aria-selected={previewTab === 'study'}
+                      className={`segmented-btn ${previewTab === 'study' ? 'is-active' : ''}`}
+                      onClick={() => setPreviewTab('study')}
                     >
-                      Target &amp; DP
+                      Study Room
                     </button>
                   </div>
                   <span className="pill-tag pill-tag--lime mono">4d Streak</span>
@@ -329,28 +328,30 @@ export function LandingPage({
                   </div>
                 )}
 
-                {previewTab === 'dp' && (
-                  <div className="landing-sandbox-panel">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <img
-                        src={getDeterministicCartoonAvatar('Study Maxer')}
-                        alt="Cartoon study avatar"
-                        width={46}
-                        height={46}
-                        style={{ borderRadius: '999px', border: '1.5px solid var(--border-strong)' }}
-                      />
-                      <div style={{ minWidth: 0 }}>
-                        <strong style={{ display: 'block', fontSize: '0.9rem' }}>
-                          Cartoon &amp; Crop DP Studio
-                        </strong>
-                        <span className="mono" style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-                          Target: 14d left · 62m/day pace
-                        </span>
-                      </div>
+                {previewTab === 'study' && (
+                  <div className="landing-study-preview">
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <span className="pill-tag pill-tag--lime mono">
+                        <Headphones size={11} />
+                        Live Session
+                      </span>
+                      <span className="pill-tag mono">Spacebar Control</span>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
-                      <span className="pill-tag pill-tag--lime mono">25m Sprint</span>
-                      <span className="pill-tag mono">Offline PNG Share</span>
+                    <div className="landing-study-clock mono">00:42:18</div>
+                    <span className="mono" style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
+                      No pre-set duration &rarr; Stop &amp; Log asks what you studied
+                    </span>
+                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span className="pill-tag pill-tag--lime mono">Pause / Resume</span>
+                      <span className="pill-tag mono">Auto-fills 42m Log</span>
                     </div>
                   </div>
                 )}

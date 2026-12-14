@@ -50,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds v3.1.0 + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.1.0');
+    // Footer holds v3.1.7 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.1.7');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -59,12 +59,13 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(screen.getByRole('heading', { name: /Study\s*Sharper\./i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Smart Presets/i })).toBeInTheDocument();
     expect(screen.getAllByRole('tab', { name: /Syllabus %/i }).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole('tab', { name: /DP Studio/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Live Study Room/i })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /DP Studio/i })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /100% Offline PWA/i })).toBeInTheDocument();
 
     // Interactive feature tile updates detail panel
-    fireEvent.click(screen.getByRole('tab', { name: /DP Studio/i }));
-    expect(screen.getByRole('tabpanel')).toHaveTextContent(/cartoon avatars/i);
+    fireEvent.click(screen.getByRole('tab', { name: /Live Study Room/i }));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(/Spacebar stopwatch/i);
 
     fireEvent.click(screen.getAllByRole('button', { name: /Launch App/i })[1]);
     expect(window.location.pathname).toBe('/app');
@@ -424,5 +425,49 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
     expect(screen.getByText(/0\.0h\s*\/\s*18h/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Daily:\s*4h\/d/i })).toBeInTheDocument();
+  });
+
+  it('supports Live Study Room navigation below Home, Spacebar start/pause, and end-session logging prompt', () => {
+    window.history.replaceState({}, '', '/app');
+    render(<App />);
+    signInWithNameAndClass('Riya', 'Class 10');
+
+    const guideDialog = screen.getByRole('dialog', { name: /Set Target & Add Syllabus/i });
+    fireEvent.click(within(guideDialog).getByRole('button', { name: /^Later$/i }));
+
+    // Study Room tab is positioned right after Overview/Home in sidebar navigation
+    const desktopNav = screen.getByRole('tablist', { name: 'App views' });
+    const tabs = within(desktopNav).getAllByRole('tab');
+    expect(tabs[0]).toHaveTextContent(/Overview/i);
+    expect(tabs[1]).toHaveTextContent(/Study Room/i);
+
+    // Home Overview also provides direct Start Study launcher button
+    fireEvent.click(screen.getByTestId('overview-open-study-btn'));
+    expect(screen.getByTestId('study-room-clock')).toHaveTextContent('00:00:00');
+    expect(screen.getByTestId('study-room-status')).toHaveTextContent(/Ready to Start/i);
+
+    // Spacebar starts live session without preset time, then pauses on second press
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    expect(screen.getByTestId('study-room-status')).toHaveTextContent(/Live Studying/i);
+
+    fireEvent.keyDown(window, { code: 'Space', key: ' ' });
+    expect(screen.getByTestId('study-room-status')).toHaveTextContent(/Paused/i);
+
+    // Stop & Log asks "What did you study?" with auto-filled minutes and full log validation
+    fireEvent.click(screen.getByTestId('study-finish-btn'));
+    const finishDialog = screen.getByRole('dialog', { name: /What did you study\?/i });
+    expect(within(finishDialog).getByLabelText(/Minutes Studied/i)).toHaveValue(1);
+
+    fireEvent.change(within(finishDialog).getByLabelText(/Minutes Studied/i), {
+      target: { value: '45' },
+    });
+    fireEvent.click(within(finishDialog).getByRole('button', { name: /^Science$/ }));
+    fireEvent.click(within(finishDialog).getByTestId('study-save-session-btn'));
+
+    expect(screen.getByTestId('study-room-saved-toast')).toHaveTextContent(/Saved Science · 45m/i);
+    expect(screen.getByTestId('study-room-clock')).toHaveTextContent('00:00:00');
+
+    openView(/Overview/i);
+    expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent(/45m/i);
   });
 });

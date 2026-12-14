@@ -1,7 +1,7 @@
 export type ConfidenceLevel = 1 | 2 | 3 | 4 | 5;
 export type AppMode = 'main' | 'sample';
 export type AppRoute = 'landing' | 'app' | 'sample' | 'demo';
-export type AppView = 'overview' | 'target' | 'syllabus' | 'log' | 'history';
+export type AppView = 'overview' | 'study' | 'target' | 'syllabus' | 'log' | 'history';
 
 export type StreamOption =
   | 'Science (PCM)'

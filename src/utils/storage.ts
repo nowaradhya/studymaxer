@@ -399,7 +399,14 @@ function normalizeSyllabusSubjects(raw: unknown): SyllabusSubject[] | null {
   return parsed;
 }
 
-const VALID_APP_VIEWS: readonly AppView[] = ['overview', 'target', 'syllabus', 'log', 'history'];
+const VALID_APP_VIEWS: readonly AppView[] = [
+  'overview',
+  'study',
+  'target',
+  'syllabus',
+  'log',
+  'history',
+];
 
 function normalizeHistoryFilters(raw: unknown): StudyFilters | undefined {
   if (!raw || typeof raw !== 'object') return undefined;

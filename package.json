@@ -1,7 +1,7 @@
 {
   "name": "studymaxer-smart-study-planner",
   "private": true,
-  "version": "3.1.0",
+  "version": "3.1.7",
   "type": "module",
   "description": "Study Maxer — Smart Study Planner. Offline-first PWA study tracker with localStorage persistence, rolling 7-day analytics, and smart alerts.",
   "scripts": {
