@@ -24,7 +24,15 @@ const DEFAULT_PERSISTED: PersistedStudyRoom = {
 function readPersistedRoom(): PersistedStudyRoom {
   if (typeof window === 'undefined') return DEFAULT_PERSISTED;
   try {
-    const raw = window.sessionStorage.getItem(STUDY_ROOM_STORAGE_KEY);
+    // Prefer localStorage so active timers survive browser/app close; migrate legacy sessionStorage if present
+    let raw = window.localStorage.getItem(STUDY_ROOM_STORAGE_KEY);
+    if (!raw) {
+      raw = window.sessionStorage.getItem(STUDY_ROOM_STORAGE_KEY);
+      if (raw) {
+        window.localStorage.setItem(STUDY_ROOM_STORAGE_KEY, raw);
+        window.sessionStorage.removeItem(STUDY_ROOM_STORAGE_KEY);
+      }
+    }
     if (!raw) return DEFAULT_PERSISTED;
     const parsed = JSON.parse(raw) as Partial<PersistedStudyRoom>;
     const status: StudyRoomStatus =
@@ -64,7 +72,7 @@ function readPersistedRoom(): PersistedStudyRoom {
 function writePersistedRoom(state: PersistedStudyRoom): void {
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(STUDY_ROOM_STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STUDY_ROOM_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage restriction errors gracefully
   }

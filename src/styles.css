@@ -3683,3 +3683,31 @@ button {
   opacity: 0.85;
   transform: translateY(-1px);
 }
+
+/* Pure Current-Time Floating Timer Pill */
+.floating-study-pill--pure {
+  min-width: 0;
+  padding: 0.48rem 0.8rem;
+  align-items: center;
+  gap: 0.48rem;
+}
+
+.floating-pure-clock {
+  background: transparent;
+  border: none;
+  color: var(--ink);
+  font-size: 1.32rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  padding: 0.1rem 0.25rem;
+}
+
+.floating-pure-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}

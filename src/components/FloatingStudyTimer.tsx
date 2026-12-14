@@ -1,47 +1,42 @@
 import { useEffect, useRef, useState } from 'react';
-import { GripHorizontal, Maximize2, Pause, Play, Square } from 'lucide-react';
+import { Pause, Play, Square } from 'lucide-react';
 import type { StudyRoomStatus } from '../hooks/useStudyRoomTimer';
-import {
-  computeDailyBalanceClock,
-  formatStopwatchParts,
-} from '../hooks/useStudyRoomTimer';
+import { formatStopwatchParts } from '../hooks/useStudyRoomTimer';
 import { ModalPortal } from './ModalPortal';
 
 interface FloatingStudyTimerProps {
   status: StudyRoomStatus;
   elapsedMs: number;
-  selectedSubject: string;
-  dailyGoalHours: number;
-  todayLoggedMinutes: number;
   onTogglePause: () => void;
-  onExpandFullscreen: () => void;
-  onStopAndLog: () => void;
+  onStopAndRedirect: () => void;
 }
 
+/**
+ * Ultra-minimalist cross-device floating timer:
+ * - Displays ONLY the current elapsed clock at rest.
+ * - Clicking/tapping toggles Pause/Resume and Stop (which redirects to subject selection).
+ * - Supports pointer/touch dragging across desktop and mobile viewports.
+ */
 export function FloatingStudyTimer({
   status,
   elapsedMs,
-  selectedSubject,
-  dailyGoalHours,
-  todayLoggedMinutes,
   onTogglePause,
-  onExpandFullscreen,
-  onStopAndLog,
+  onStopAndRedirect,
 }: FloatingStudyTimerProps) {
   const pillRef = useRef<HTMLDivElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const dragRef = useRef<{
     active: boolean;
+    moved: boolean;
     startX: number;
     startY: number;
     originX: number;
     originY: number;
-  }>({ active: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+  }>({ active: false, moved: false, startX: 0, startY: 0, originX: 0, originY: 0 });
 
   const clock = formatStopwatchParts(elapsedMs);
-  const daily = computeDailyBalanceClock(dailyGoalHours, todayLoggedMinutes, elapsedMs);
 
-  // Reset drag offset if screen resizes significantly (e.g. phone rotation) so widget never hides off-screen
   useEffect(() => {
     const handleResize = () => setOffset({ x: 0, y: 0 });
     window.addEventListener('resize', handleResize);
@@ -53,11 +48,14 @@ export function FloatingStudyTimer({
       if (!dragRef.current.active) return;
       const dx = e.clientX - dragRef.current.startX;
       const dy = e.clientY - dragRef.current.startY;
+      if (Math.abs(dx) >= 6 || Math.abs(dy) >= 6) {
+        dragRef.current.moved = true;
+      }
       const pill = pillRef.current;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const w = pill?.offsetWidth ?? 240;
-      const h = pill?.offsetHeight ?? 84;
+      const w = pill?.offsetWidth ?? 160;
+      const h = pill?.offsetHeight ?? 52;
       const minX = -(vw - w - 16);
       const maxX = 8;
       const minY = -(vh - h - 96);
@@ -82,11 +80,12 @@ export function FloatingStudyTimer({
     };
   }, []);
 
-  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('button')) return;
+    if (target?.closest('[data-floating-action]')) return;
     dragRef.current = {
       active: true,
+      moved: false,
       startX: e.clientX,
       startY: e.clientY,
       originX: offset.x,
@@ -94,72 +93,61 @@ export function FloatingStudyTimer({
     };
   };
 
+  const handleClockClick = () => {
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false;
+      return;
+    }
+    setMenuOpen((prev) => !prev);
+  };
+
   return (
     <ModalPortal>
       <aside
         ref={pillRef}
-        className={`floating-study-pill ${status === 'running' ? 'is-running' : ''}`}
+        className={`floating-study-pill floating-study-pill--pure ${status === 'running' ? 'is-running' : ''}`}
         style={{ transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }}
         aria-label="Floating study timer"
         data-testid="floating-study-timer"
-        onPointerDown={startDrag}
+        onPointerDown={handlePointerDown}
       >
-        <div className="floating-pill-top">
-          <span className="floating-pill-drag" aria-hidden="true">
-            <GripHorizontal size={13} />
-          </span>
-          <span className="floating-pill-subject">
-            <span
-              className={`study-status-dot ${status === 'running' ? 'is-live' : ''}`}
-              aria-hidden="true"
-            />
-            {selectedSubject || 'Focus'}
-          </span>
-          <span
-            className={`floating-pill-daily mono ${daily.isOvertime ? 'is-overtime' : ''}`}
-            data-testid="floating-daily-balance"
-          >
-            {daily.formattedClock}
-          </span>
-        </div>
+        <button
+          type="button"
+          className="floating-pure-clock mono"
+          onClick={handleClockClick}
+          aria-expanded={menuOpen}
+          data-testid="floating-timer-clock"
+        >
+          {clock.full}
+        </button>
 
-        <div className="floating-pill-bottom">
-          <span className="floating-pill-clock mono" data-testid="floating-timer-clock">
-            {clock.full}
-          </span>
-
-          <div className="floating-pill-actions">
+        {menuOpen && (
+          <div className="floating-pure-actions" data-testid="floating-timer-actions">
             <button
               type="button"
-              className="btn btn-icon btn-sm"
-              onClick={onTogglePause}
-              aria-label={status === 'running' ? 'Pause timer' : 'Resume timer'}
-              title={status === 'running' ? 'Pause' : 'Resume'}
+              data-floating-action="true"
+              className="btn btn-sm"
+              onClick={() => onTogglePause()}
+              data-testid="floating-pause-btn"
             >
-              {status === 'running' ? <Pause size={13} /> : <Play size={13} />}
+              {status === 'running' ? <Pause size={12} /> : <Play size={12} />}
+              {status === 'running' ? 'Pause' : 'Resume'}
             </button>
             <button
               type="button"
-              className="btn btn-icon btn-sm"
-              onClick={onExpandFullscreen}
-              aria-label="Expand full screen"
-              title="Full screen"
-              data-testid="floating-expand-btn"
-            >
-              <Maximize2 size={13} />
-            </button>
-            <button
-              type="button"
-              className="btn btn-lime btn-icon btn-sm"
-              onClick={onStopAndLog}
-              aria-label="Stop and log session"
-              title="Stop & Log"
+              data-floating-action="true"
+              className="btn btn-lime btn-sm"
+              onClick={() => {
+                setMenuOpen(false);
+                onStopAndRedirect();
+              }}
               data-testid="floating-stop-btn"
             >
-              <Square size={12} />
+              <Square size={11} />
+              Stop
             </button>
           </div>
-        </div>
+        )}
       </aside>
     </ModalPortal>
   );

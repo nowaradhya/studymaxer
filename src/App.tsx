@@ -40,6 +40,7 @@ import { SyllabusMatrixView } from './components/SyllabusMatrixView';
 import { SyllabusTracker } from './components/SyllabusTracker';
 import { TotalResetModal } from './components/TotalResetModal';
 import { Weekly3DTracker } from './components/Weekly3DTracker';
+import { useExternalFloatingPip } from './hooks/useExternalFloatingPip';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { formatStopwatchParts, useStudyRoomTimer } from './hooks/useStudyRoomTimer';
 import { useTheme } from './hooks/useTheme';
@@ -169,7 +170,9 @@ export function App() {
   const buildInfo = useMemo(() => getBuildMetadata(), []);
   const { theme, toggleTheme } = useTheme();
   const studyRoom = useStudyRoomTimer();
-  const studyRoomClock = formatStopwatchParts(studyRoom.elapsedMs).compact;
+  const studyRoomParts = formatStopwatchParts(studyRoom.elapsedMs);
+  const studyRoomClock = studyRoomParts.compact;
+  const studyRoomFullClock = studyRoomParts.full;
 
   const {
     canOneClickInstall,
@@ -319,6 +322,40 @@ export function App() {
     },
     [updateUiState],
   );
+
+  const handleStopAndRedirectToStudy = useCallback(() => {
+    if (studyRoom.status === 'running') {
+      studyRoom.pause();
+    }
+    studyRoom.setDisplayMode('background');
+    updateUiState({ activeView: 'study' });
+    setIsFinishModalOpen(true);
+    try {
+      window.focus();
+    } catch {
+      // Ignore focus blocks
+    }
+  }, [studyRoom, updateUiState]);
+
+  const externalPip = useExternalFloatingPip({
+    status: studyRoom.status,
+    clockText: studyRoomFullClock,
+    onTogglePause: () => studyRoom.toggle(true),
+    onStopAndRedirect: handleStopAndRedirectToStudy,
+  });
+
+  const handleFloatTimer = useCallback(() => {
+    studyRoom.setDisplayMode('floating');
+    void externalPip.openExternalFloating();
+  }, [studyRoom, externalPip]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title =
+      studyRoom.hasSession && route !== 'landing'
+        ? `${studyRoomFullClock} · Study Maxer`
+        : 'Study Maxer — Smart Study Planner';
+  }, [studyRoom.hasSession, studyRoomFullClock, route]);
 
   const handleLogin = useCallback(
     (profile: StudentProfile, options?: { syncWeeklyFromDaily?: boolean }) => {
@@ -706,13 +743,16 @@ export function App() {
   }, [showToast]);
 
   const handleTotalReset = useCallback(() => {
+    externalPip.closeExternalFloating();
     studyRoom.reset();
     setIsFinishModalOpen(false);
     setLastSavedStudyBanner(null);
     try {
       window.localStorage.removeItem(MAIN_STORAGE_KEY);
       window.localStorage.removeItem(SAMPLE_STORAGE_KEY);
+      window.localStorage.removeItem('studymaxer_study_room_v1');
       window.sessionStorage.removeItem('studymaxer_focus_timer_v1');
+      window.sessionStorage.removeItem('studymaxer_study_room_v1');
       window.sessionStorage.removeItem('studymaxer_study_room_v1');
     } catch {
       // Ignore storage failures
@@ -734,7 +774,7 @@ export function App() {
     setIsDpModalOpen(false);
     setIsSyllabusGuideOpen(false);
     showToast('All app data permanently reset');
-  }, [mode, showToast, studyRoom]);
+  }, [mode, showToast, studyRoom, externalPip]);
 
   const handleLoadSampleSessions = useCallback(() => {
     const freshToday = getLocalISODate();
@@ -1378,17 +1418,21 @@ export function App() {
               lastSavedSummary={lastSavedStudyBanner}
               onDismissSavedSummary={() => setLastSavedStudyBanner(null)}
               onSelectSubject={studyRoom.setSelectedSubject}
-              onStart={() => studyRoom.start(false)}
-              onPause={studyRoom.pause}
-              onEnterFullscreen={() => studyRoom.setDisplayMode('fullscreen')}
-              onFloatTimer={() => studyRoom.setDisplayMode('floating')}
-              onReset={studyRoom.reset}
-              onRequestStopModal={() => {
-                if (studyRoom.status === 'running') {
-                  studyRoom.pause();
-                }
-                setIsFinishModalOpen(true);
+              onStart={() => {
+                externalPip.closeExternalFloating();
+                studyRoom.start(false);
               }}
+              onPause={studyRoom.pause}
+              onEnterFullscreen={() => {
+                externalPip.closeExternalFloating();
+                studyRoom.setDisplayMode('fullscreen');
+              }}
+              onFloatTimer={handleFloatTimer}
+              onReset={() => {
+                externalPip.closeExternalFloating();
+                studyRoom.reset();
+              }}
+              onRequestStopModal={handleStopAndRedirectToStudy}
               onOpenHistory={() => handleSelectView('history')}
             />
           </div>
@@ -1613,37 +1657,29 @@ export function App() {
           dailyGoalHours={plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS}
           todayLoggedMinutes={todayLoggedMinutes}
           onTogglePause={() => studyRoom.toggle(true)}
-          onFloatTimer={() => studyRoom.setDisplayMode('floating')}
+          onFloatTimer={handleFloatTimer}
           onBackToApp={() => {
+            externalPip.closeExternalFloating();
             studyRoom.setDisplayMode('background');
             handleSelectView('overview');
           }}
-          onStopAndLog={() => {
-            if (studyRoom.status === 'running') {
-              studyRoom.pause();
-            }
-            setIsFinishModalOpen(true);
-          }}
+          onStopAndLog={handleStopAndRedirectToStudy}
         />
       )}
 
-      {studyRoom.hasSession && studyRoom.displayMode === 'floating' && (
-        <FloatingStudyTimer
-          status={studyRoom.status}
-          elapsedMs={studyRoom.elapsedMs}
-          selectedSubject={studyRoom.selectedSubject}
-          dailyGoalHours={plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS}
-          todayLoggedMinutes={todayLoggedMinutes}
-          onTogglePause={() => studyRoom.toggle(true)}
-          onExpandFullscreen={() => studyRoom.setDisplayMode('fullscreen')}
-          onStopAndLog={() => {
-            if (studyRoom.status === 'running') {
-              studyRoom.pause();
-            }
-            setIsFinishModalOpen(true);
-          }}
-        />
-      )}
+      {studyRoom.hasSession &&
+        studyRoom.displayMode === 'floating' &&
+        !externalPip.isExternalPipActive && (
+          <FloatingStudyTimer
+            status={studyRoom.status}
+            elapsedMs={studyRoom.elapsedMs}
+            onTogglePause={() => studyRoom.toggle(true)}
+            onStopAndRedirect={() => {
+              externalPip.closeExternalFloating();
+              handleStopAndRedirectToStudy();
+            }}
+          />
+        )}
 
       <StudyFinishModal
         isOpen={isFinishModalOpen}
@@ -1652,10 +1688,12 @@ export function App() {
         subjectPresets={plannerState.profile.subjects}
         onKeepStudying={() => setIsFinishModalOpen(false)}
         onDiscard={() => {
+          externalPip.closeExternalFloating();
           setIsFinishModalOpen(false);
           studyRoom.reset();
         }}
         onSaveSession={(entry) => {
+          externalPip.closeExternalFloating();
           handleAddSession(entry);
           setIsFinishModalOpen(false);
           studyRoom.reset();

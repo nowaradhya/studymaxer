@@ -3,7 +3,7 @@ export interface BuildMetadata {
 }
 
 export function getBuildMetadata(): BuildMetadata {
-  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.2.0';
+  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '3.2.1';
   return {
     version: `v${version}`,
   };

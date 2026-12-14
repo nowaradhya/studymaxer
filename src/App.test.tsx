@@ -50,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds v3.2.0 + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.0');
+    // Footer holds v3.2.1 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.1');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -465,17 +465,24 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });
     expect(within(fsOverlay).getByTestId('study-fs-status')).toHaveTextContent(/Paused/i);
 
-    // Float Timer minimizes Fullscreen and shows cross-device Floating Study Timer while allowing Overview access
+    // Float Timer minimizes Fullscreen and shows ultra-minimal pure-time Floating Timer (clock only)
     fireEvent.click(screen.getByTestId('study-fs-float-btn'));
     expect(screen.queryByTestId('study-fullscreen-overlay')).not.toBeInTheDocument();
     const floating = screen.getByTestId('floating-study-timer');
-    expect(floating).toHaveTextContent('Science');
+    expect(floating).toHaveTextContent('00:00:00');
+    expect(floating).not.toHaveTextContent('Science');
+    expect(screen.queryByTestId('floating-timer-actions')).not.toBeInTheDocument();
 
     openView(/Overview/i);
     expect(screen.getByTestId('floating-study-timer')).toBeInTheDocument();
 
-    // Stop & Log directly from Floating Timer opens "What did you study?" modal
+    // Clicking floating clock reveals Pause and Stop, and Stop redirects back to Study Room + subject modal
+    fireEvent.click(screen.getByTestId('floating-timer-clock'));
+    expect(screen.getByTestId('floating-timer-actions')).toBeInTheDocument();
+    expect(screen.getByTestId('floating-pause-btn')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('floating-stop-btn'));
+
+    expect(screen.getByTestId('study-room-clock')).toBeInTheDocument();
     const finishDialog = screen.getByRole('dialog', { name: /What did you study\?/i });
     expect(within(finishDialog).getByLabelText(/Minutes Studied/i)).toHaveValue(1);
 
@@ -494,6 +501,7 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.click(within(finishDialog).getByTestId('study-save-session-btn'));
 
     expect(screen.queryByTestId('floating-study-timer')).not.toBeInTheDocument();
+    openView(/Overview/i);
     expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent(/3h 20m/i);
     expect(screen.getByTestId('overview-daily-balance')).toHaveTextContent('+00:20:00');
   });

@@ -2,6 +2,7 @@ import '@testing-library/jest-dom';
 
 if (typeof window !== 'undefined') {
   window.scrollTo = () => {};
+  window.focus = () => {};
 }
 
 if (typeof HTMLCanvasElement !== 'undefined') {

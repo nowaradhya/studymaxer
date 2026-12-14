@@ -43,6 +43,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ### Mobile Full-Screen, Floating Timer, Prompt & Overview (`390×844` — 6-Tab Navigation)
 ![Study Maxer Mobile Fullscreen Study Mode](./docs/study-fullscreen-mobile.png)
 ![Study Maxer Mobile Floating Study Timer](./docs/study-floating-mobile.png)
+![Study Maxer Mobile Floating Pause Stop Menu](./docs/study-floating-menu-mobile.png)
 ![Study Maxer Mobile Overview](./docs/mobile-overview.png)
 ![Study Maxer Mobile Study Prompt](./docs/study-room-modal-mobile.png)
 ![Study Maxer Mobile Syllabus](./docs/mobile-syllabus.png)
@@ -51,7 +52,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ## Live Routes & Capabilities
 
-- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Study Room** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version (`v3.2.0`) + attribution footer. Returning signed-in users open `/app` directly.
+- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Study Room** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version (`v3.2.1`) + attribution footer. Returning signed-in users open `/app` directly.
 - **Smart Class, Stream & Exam Onboarding (`/app`, `/demo`, `/sample`)**:
   - **Daily Study Goal (`3h/day` Default)**: Sets a flexible daily target (`3h/day` default, deriving weekly goal `21h` and default exam hours) editable anytime in Profile or separately on the Weekly Goal card.
   - **Class 1–10**: Automatically opens a subject customizer popup with grade-appropriate subjects where students can add or remove subjects.
@@ -88,7 +89,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 - **Live Study Room (Full-Screen Mode, Floating Mini Timer & Daily Balance)**:
   - **Clutter-Free Pre-Start Screen**: Shows live **Daily Left (`HH:MM:SS`)** or **`+HH:MM:SS` Daily Extra** once today's goal is exceeded, alongside strict **1-Subject-Per-Timer** single-select selection (`finish & stop before starting the next subject`).
   - **Distraction-Free Full-Screen Mode**: Starting the timer (or pressing `Space` on laptop) immediately launches a full-screen overlay (`100vw × 100dvh`, phone & desktop compatible) showing only your Daily Balance, active Subject, giant clock, `Pause / Resume`, `Stop & Log`, and two exit choices: **Float Timer** or **Back to App**.
-  - **Cross-Device Floating Mini Timer**: Minimize into a responsive, touch/pointer-draggable Floating Mini Timer usable on Windows, macOS, iOS, and Android across every tab of the app—staying clear of mobile bottom navigation bars—with live Pause, Expand, and Stop & Log controls.
+  - **Cross-Device Floating Clock (`Document PiP`, `Video PiP` & Pure In-App Pill)**: Clicking **Float Timer** attempts OS-level Picture-in-Picture outside the browser window (**Document PiP** on Desktop Chrome/Edge over other apps, and silent Canvas **Video PiP** on Android Chrome / iOS Safari / Firefox), falling back seamlessly to a draggable, pure-time in-app floating pill (`HH:MM:SS` only). Clicking the floating clock reveals **Pause / Resume** and **Stop**, and tapping **Stop** redirects straight back to Study Room with `"What did you study?"` open for 1-subject logging. Active timer timestamps also persist in `localStorage` across reload/reopen.
   - **End-Session Single-Subject Prompt ("What did you study?")**: Auto-fills elapsed minutes cleanly, validates strictly single-subject logging, recalculates all analytics & streaks immediately, and resets for your next subject session.
 - **Target Subjects & Status View**: Add subjects or target milestones (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`) with confidence-weighted readiness % and automatic **High-Priority Revision** callouts.
 - **Syllabus Setup Gate & 1-Click AI Prompt Helper**:
