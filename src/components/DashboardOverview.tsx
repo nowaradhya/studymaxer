@@ -23,6 +23,7 @@ import type {
   WeeklyProgress,
 } from '../types/study';
 import { addDaysISO, getLocalISODate } from '../utils/dateUtils';
+import { computeDailyBalanceClock } from '../hooks/useStudyRoomTimer';
 import { formatDuration, formatHoursLabel } from '../utils/studyAnalytics';
 import { validateTargetGoalInput, validateWeeklyGoalInput } from '../utils/validation';
 
@@ -35,12 +36,15 @@ interface DashboardOverviewProps {
   syllabusReadinessPercent: number;
   syllabusTotalTopics: number;
   dailyGoalHours?: number;
+  todayLoggedMinutes?: number;
   studyRoomHasSession?: boolean;
   studyRoomClock?: string;
+  studyRoomElapsedMs?: number;
   onUpdateGoal: (newGoalHours: number) => void;
   onUpdateTargetGoal: (goal: TargetGoal | null) => void;
   onQuickLogSubject: (subject: string) => void;
   onOpenStudyRoom?: () => void;
+  onAlertAction?: (alert: SmartAlert) => void;
   onOpenSyllabus?: () => void;
   onOpenProfileSettings?: () => void;
 }
@@ -54,15 +58,19 @@ export function DashboardOverview({
   syllabusReadinessPercent,
   syllabusTotalTopics,
   dailyGoalHours,
+  todayLoggedMinutes = 0,
   studyRoomHasSession,
   studyRoomClock,
+  studyRoomElapsedMs = 0,
   onUpdateGoal,
   onUpdateTargetGoal,
   onQuickLogSubject,
   onOpenStudyRoom,
+  onAlertAction,
   onOpenSyllabus,
   onOpenProfileSettings,
 }: DashboardOverviewProps) {
+  const [alertFilter, setAlertFilter] = useState<'all' | 'priority'>('all');
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState(String(weeklyProgress.goalHours));
   const [goalError, setGoalError] = useState<string | undefined>();
@@ -117,6 +125,24 @@ export function DashboardOverview({
   };
 
   const isGoalMet = weeklyProgress.remainingHours === 0;
+  const dailyBalance = computeDailyBalanceClock(
+    dailyGoalHours ?? 3,
+    todayLoggedMinutes,
+    studyRoomElapsedMs,
+  );
+  const priorityAlerts = alerts.filter((a) => a.severity === 'warning');
+  const visibleAlerts = alertFilter === 'priority' ? priorityAlerts : alerts;
+
+  const formatAlertCategory = (cat: SmartAlert['category']): string => {
+    switch (cat) {
+      case 'practice_gap':
+        return 'PRACTICE GAP';
+      case 'burn_rate':
+        return 'MILESTONE';
+      default:
+        return cat.toUpperCase();
+    }
+  };
 
   return (
     <section id="dashboard" aria-label="Study dashboard overview" className="dashboard-stack">
@@ -128,22 +154,27 @@ export function DashboardOverview({
             </span>
             <div>
               <strong>Live Study Room</strong>
-              <span>
-                {studyRoomHasSession
-                  ? `Session timer active (${studyRoomClock}) — jump back in anytime.`
-                  : 'Sit down and start immediately without pre-setting duration. Spacebar controls.'}
-              </span>
+              <span>1 subject per timer · Spacebar &amp; Full-Screen</span>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={onOpenStudyRoom}
-            data-testid="overview-open-study-btn"
-          >
-            <Play size={13} />
-            {studyRoomHasSession ? `Resume ${studyRoomClock}` : 'Start Study'}
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span
+              className={`study-daily-pill mono ${dailyBalance.isOvertime ? 'is-overtime' : ''}`}
+              data-testid="overview-daily-balance"
+            >
+              <span className="study-daily-label">{dailyBalance.label}</span>
+              <strong>{dailyBalance.formattedClock}</strong>
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onOpenStudyRoom}
+              data-testid="overview-open-study-btn"
+            >
+              <Play size={13} />
+              {studyRoomHasSession ? `Resume ${studyRoomClock}` : 'Start Study'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -326,30 +357,76 @@ export function DashboardOverview({
           )}
         </article>
 
-        {/* F6: Smart Alerts Radar */}
-        <article className="card" aria-live="polite">
+        {/* F6: Expanded Smart Coaching & Offline Alerts Board */}
+        <article className="card alerts-logic-card" aria-live="polite">
           <div className="card-header">
             <div>
-              <p className="card-eyebrow">Live Signals</p>
-              <h2 className="card-title">Smart Alerts</h2>
+              <p className="card-eyebrow">Offline Coaching Engine</p>
+              <h2 className="card-title">Smart Alerts &amp; Signals</h2>
             </div>
-            <span className="pill-tag mono">{alerts.length}</span>
+            <div className="segmented" role="tablist" aria-label="Filter smart alerts">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={alertFilter === 'all'}
+                className={`segmented-btn ${alertFilter === 'all' ? 'is-active' : ''}`}
+                onClick={() => setAlertFilter('all')}
+              >
+                All ({alerts.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={alertFilter === 'priority'}
+                className={`segmented-btn ${alertFilter === 'priority' ? 'is-active' : ''}`}
+                onClick={() => setAlertFilter('priority')}
+              >
+                Priority ({priorityAlerts.length})
+              </button>
+            </div>
           </div>
 
-          <div className="alerts-list" data-testid="smart-alerts-list">
-            {alerts.map((alert) => (
-              <div key={alert.id} className={`alert-item alert-item--${alert.severity}`}>
+          <div className="alerts-list alerts-logic-grid" data-testid="smart-alerts-list">
+            {visibleAlerts.length === 0 ? (
+              <div className="alert-item alert-item--success">
                 <span className="alert-icon" aria-hidden="true">
-                  {alert.severity === 'warning' && <AlertTriangle size={15} />}
-                  {alert.severity === 'info' && <Info size={15} />}
-                  {alert.severity === 'success' && <CheckCircle2 size={15} />}
+                  <CheckCircle2 size={15} />
                 </span>
                 <div>
-                  <div className="alert-title">{alert.title}</div>
-                  <div>{alert.message}</div>
+                  <div className="alert-title">No urgent warnings</div>
+                  <div>All priority checks are clear. Switch to All to inspect coaching signals.</div>
                 </div>
               </div>
-            ))}
+            ) : (
+              visibleAlerts.map((alert) => (
+                <div key={alert.id} className={`alert-item alert-item--${alert.severity}`}>
+                  <span className="alert-icon" aria-hidden="true">
+                    {alert.severity === 'warning' && <AlertTriangle size={15} />}
+                    {alert.severity === 'info' && <Info size={15} />}
+                    {alert.severity === 'success' && <CheckCircle2 size={15} />}
+                  </span>
+                  <div className="alert-body">
+                    <div className="alert-title-row">
+                      <span className="alert-title">{alert.title}</span>
+                      <span className="alert-cat-tag mono">
+                        {formatAlertCategory(alert.category)}
+                      </span>
+                    </div>
+                    <div className="alert-msg">{alert.message}</div>
+                    {alert.actionLabel && onAlertAction && (
+                      <button
+                        type="button"
+                        className="alert-action-link mono"
+                        onClick={() => onAlertAction(alert)}
+                      >
+                        <Zap size={11} />
+                        {alert.actionLabel}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </article>
       </div>

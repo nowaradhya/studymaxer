@@ -17,11 +17,12 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ![Study Maxer Mobile Landing Hero](./docs/landing-mobile.png)
 ![Study Maxer Mobile Compact Feature Tiles](./docs/landing-mobile-tiles.png)
 
-### App Shell — Overview Dashboard & Home Study Launcher (Dark Mode)
+### App Shell — Overview Dashboard, `+Overtime` Counter & Offline Coaching Engine
 ![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
 
-### Live Study Room — Open Stopwatch, Spacebar Control & End-Session Prompt
+### Live Study Room — Clutter-Free Setup, Full-Screen Mode, Floating Mini Timer & End-Session Prompt
 ![Study Maxer Live Study Room](./docs/study-room-desktop.png)
+![Study Maxer Fullscreen Study Mode](./docs/study-fullscreen-desktop.png)
 ![Study Maxer End-Session Log Prompt](./docs/study-room-modal.png)
 
 ### Target & Subject Status View
@@ -39,7 +40,9 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ### Offline Display Picture (DP) Crop, Rotate & Zoom Editor
 ![Study Maxer DP Editor](./docs/dp-editor-modal.png)
 
-### Mobile Overview, Study Prompt & Syllabus (`390×844` — 6-Tab Navigation)
+### Mobile Full-Screen, Floating Timer, Prompt & Overview (`390×844` — 6-Tab Navigation)
+![Study Maxer Mobile Fullscreen Study Mode](./docs/study-fullscreen-mobile.png)
+![Study Maxer Mobile Floating Study Timer](./docs/study-floating-mobile.png)
 ![Study Maxer Mobile Overview](./docs/mobile-overview.png)
 ![Study Maxer Mobile Study Prompt](./docs/study-room-modal-mobile.png)
 ![Study Maxer Mobile Syllabus](./docs/mobile-syllabus.png)
@@ -48,7 +51,7 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 
 ## Live Routes & Capabilities
 
-- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Study Room** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version (`v3.1.7`) + attribution footer. Returning signed-in users open `/app` directly.
+- **Landing Page (`/`)**: Compact, interactive entry featuring an editorial hero with rotating display typography, live interactive **Pulse / Syllabus % / Study Room** preview widget, compact **8-Tile Feature Showcase** (2 columns on phone, 4 columns on desktop), **Launch App** (`/app`), **Try Demo** (`/demo`), 1-click **Install**, Dark/Light theme switcher, and clean version (`v3.2.0`) + attribution footer. Returning signed-in users open `/app` directly.
 - **Smart Class, Stream & Exam Onboarding (`/app`, `/demo`, `/sample`)**:
   - **Daily Study Goal (`3h/day` Default)**: Sets a flexible daily target (`3h/day` default, deriving weekly goal `21h` and default exam hours) editable anytime in Profile or separately on the Weekly Goal card.
   - **Class 1–10**: Automatically opens a subject customizer popup with grade-appropriate subjects where students can add or remove subjects.
@@ -74,17 +77,19 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
   - **By Subject** horizontal bar chart (`All` / `7d` toggle) + **3D 7-Day Volume** pulse visualizer.
   - **Weakest Subject** spotlight ranked by lowest recorded confidence with a 1-click revision shortcut.
   - Visual **Weekly Goal Progress Bar** showing percentage and hours remaining/completed.
-- **F6 — Smart Alerts**:
-  - **Date-based subject inactivity detection** (e.g., `"You haven’t studied Science for 3 days. Time to revise it!"`), clearing automatically when a recent session is logged.
-  - **Weekly target shortfall / completion** calculated from the rolling 7-day window.
-  - **Low-confidence spotlight**, **target-date burn rate pacing**, and **high-priority syllabus revision alerts**.
+- **F6 — Expanded Offline Coaching & Smart Alerts Board**:
+  - **All / Priority Filter & Actionable Signals**: Toggle between all signals and priority warnings across every student track & syllabus type, with 1-click actions (`Study <Subject>`, `Open Syllabus`, `Start Study`).
+  - **Date-based subject inactivity detection** (e.g., `"You haven’t studied Science for 3 days. Time to revise it!"`), plus **unlogged track subject** detection.
+  - **Daily goal & streak protection alerts** (tracking daily target remaining/completed + protecting active streaks at risk).
+  - **Syllabus Matrix intelligence**: Flags **Theory vs Practice gaps** (`theoryPct - practicePct >= 20%`), lagging syllabus subjects, high-priority revision topics, and 100% syllabus completion.
+  - **Weekly target shortfall / subject balance** & **milestone burn-rate mismatch** signals.
 
 ### Live Study Environment & Advanced Features
-- **Live Study Room (Directly Below Overview & `Start Study` Home Shortcut)**:
-  - **Open-Ended Session Stopwatch**: Sit down and hit **Start Study** immediately without needing to pre-set a duration limit.
-  - **Desktop Spacebar Shortcut**: Press `Space` on your laptop keyboard to start, pause, or resume your live session cleanly (safely ignored while typing in form inputs/modals).
-  - **Pause, Resume, Reset & Cross-Tab Persistence**: Timer keeps ticking accurately across tab switches via `sessionStorage` and displays live elapsed time on the navigation item.
-  - **End-Session Auto-Log Prompt ("What did you study?")**: Clicking **Stop & Log** opens a centered modal showing exact recorded time (`HH:MM:SS`) and automatically fills **Minutes Studied** alongside **Date**, **Subject** (presets or custom), and **Confidence (1–5)**—updating Overview analytics, charts, streaks, smart alerts, and History immediately.
+- **Live Study Room (Full-Screen Mode, Floating Mini Timer & Daily Balance)**:
+  - **Clutter-Free Pre-Start Screen**: Shows live **Daily Left (`HH:MM:SS`)** or **`+HH:MM:SS` Daily Extra** once today's goal is exceeded, alongside strict **1-Subject-Per-Timer** single-select selection (`finish & stop before starting the next subject`).
+  - **Distraction-Free Full-Screen Mode**: Starting the timer (or pressing `Space` on laptop) immediately launches a full-screen overlay (`100vw × 100dvh`, phone & desktop compatible) showing only your Daily Balance, active Subject, giant clock, `Pause / Resume`, `Stop & Log`, and two exit choices: **Float Timer** or **Back to App**.
+  - **Cross-Device Floating Mini Timer**: Minimize into a responsive, touch/pointer-draggable Floating Mini Timer usable on Windows, macOS, iOS, and Android across every tab of the app—staying clear of mobile bottom navigation bars—with live Pause, Expand, and Stop & Log controls.
+  - **End-Session Single-Subject Prompt ("What did you study?")**: Auto-fills elapsed minutes cleanly, validates strictly single-subject logging, recalculates all analytics & streaks immediately, and resets for your next subject session.
 - **Target Subjects & Status View**: Add subjects or target milestones (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`) with confidence-weighted readiness % and automatic **High-Priority Revision** callouts.
 - **Syllabus Setup Gate & 1-Click AI Prompt Helper**:
   - After initial Name & Class onboarding, a quick guide explains how to set your main Exam Target and import your syllabus—leaving a **`NEW`** notification pill on the **Syllabus** tab until configured (preventing empty screens).

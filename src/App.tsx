@@ -29,6 +29,9 @@ import { ModalPortal } from './components/ModalPortal';
 import { ProfileOnboarding } from './components/ProfileOnboarding';
 import { ProfileSettingsModal } from './components/ProfileSettingsModal';
 import { StudyEntryForm } from './components/StudyEntryForm';
+import { FloatingStudyTimer } from './components/FloatingStudyTimer';
+import { StudyFinishModal } from './components/StudyFinishModal';
+import { StudyFullscreenOverlay } from './components/StudyFullscreenOverlay';
 import { StudyHistory } from './components/StudyHistory';
 import { StudyRoomView } from './components/StudyRoomView';
 import { SubjectChart } from './components/SubjectChart';
@@ -81,6 +84,7 @@ import {
   computeStudyStreaks,
   computeSubjectStats,
   computeSyllabusSummary,
+  computeTodayLoggedMinutes,
   computeWeeklyProgress,
   filterLogs,
   formatDuration,
@@ -155,6 +159,8 @@ export function App() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSyllabusGuideOpen, setIsSyllabusGuideOpen] = useState(false);
   const [isTotalResetModalOpen, setIsTotalResetModalOpen] = useState(false);
+  const [isFinishModalOpen, setIsFinishModalOpen] = useState(false);
+  const [lastSavedStudyBanner, setLastSavedStudyBanner] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -198,6 +204,57 @@ export function App() {
       window.removeEventListener('offline', handleOffline);
     };
   }, [todayISO]);
+
+  // Global desktop Spacebar shortcut for Study Room & Fullscreen Focus Mode
+  useEffect(() => {
+    const isSignedIn = route !== 'landing' && plannerState.profile !== null;
+    const anyModalOpen =
+      isFinishModalOpen ||
+      isSubjectModalOpen ||
+      isDpModalOpen ||
+      isProfileModalOpen ||
+      isSyllabusGuideOpen ||
+      isTotalResetModalOpen ||
+      showManualHint;
+
+    const studyActive =
+      activeView === 'study' || (studyRoom.hasSession && studyRoom.displayMode === 'fullscreen');
+
+    if (!isSignedIn || !studyActive || anyModalOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' && event.key !== ' ') return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setLastSavedStudyBanner(null);
+      studyRoom.toggle(studyRoom.displayMode === 'fullscreen');
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    route,
+    plannerState.profile,
+    activeView,
+    studyRoom,
+    isFinishModalOpen,
+    isSubjectModalOpen,
+    isDpModalOpen,
+    isProfileModalOpen,
+    isSyllabusGuideOpen,
+    isTotalResetModalOpen,
+    showManualHint,
+  ]);
 
   const showToast = useCallback((message: string, undoLog?: StudyLog) => {
     if (toastTimerRef.current !== null) {
@@ -396,6 +453,11 @@ export function App() {
     [plannerState.logs, todayISO],
   );
 
+  const todayLoggedMinutes = useMemo(
+    () => computeTodayLoggedMinutes(plannerState.logs, todayISO),
+    [plannerState.logs, todayISO],
+  );
+
   const smartAlerts = useMemo(
     () =>
       generateSmartAlerts(
@@ -404,6 +466,12 @@ export function App() {
         todayISO,
         plannerState.targetGoal,
         plannerState.syllabusItems,
+        {
+          profileSubjects: plannerState.profile?.subjects,
+          dailyGoalHours: plannerState.profile?.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS,
+          className: plannerState.profile?.className,
+          syllabusSubjects: plannerState.syllabusSubjects,
+        },
       ),
     [
       plannerState.logs,
@@ -411,6 +479,8 @@ export function App() {
       todayISO,
       plannerState.targetGoal,
       plannerState.syllabusItems,
+      plannerState.profile,
+      plannerState.syllabusSubjects,
     ],
   );
 
@@ -637,6 +707,8 @@ export function App() {
 
   const handleTotalReset = useCallback(() => {
     studyRoom.reset();
+    setIsFinishModalOpen(false);
+    setLastSavedStudyBanner(null);
     try {
       window.localStorage.removeItem(MAIN_STORAGE_KEY);
       window.localStorage.removeItem(SAMPLE_STORAGE_KEY);
@@ -1262,12 +1334,22 @@ export function App() {
               dailyGoalHours={
                 plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS
               }
+              todayLoggedMinutes={todayLoggedMinutes}
               studyRoomHasSession={studyRoom.hasSession}
               studyRoomClock={studyRoomClock}
+              studyRoomElapsedMs={studyRoom.elapsedMs}
               onUpdateGoal={handleUpdateGoal}
               onUpdateTargetGoal={handleUpdateTargetGoal}
               onQuickLogSubject={handleQuickLogSubject}
               onOpenStudyRoom={() => handleSelectView('study')}
+              onAlertAction={(alert) => {
+                if (alert.actionSubject) {
+                  studyRoom.setSelectedSubject(alert.actionSubject);
+                }
+                if (alert.actionView) {
+                  handleSelectView(alert.actionView);
+                }
+              }}
               onOpenSyllabus={() => handleSelectView('syllabus')}
               onOpenProfileSettings={() => setIsProfileModalOpen(true)}
             />
@@ -1285,7 +1367,6 @@ export function App() {
         {activeView === 'study' && (
           <div className="animate-view">
             <StudyRoomView
-              isActive={activeView === 'study'}
               status={studyRoom.status}
               elapsedMs={studyRoom.elapsedMs}
               selectedSubject={studyRoom.selectedSubject}
@@ -1293,12 +1374,21 @@ export function App() {
               dailyGoalHours={
                 plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS
               }
+              todayLoggedMinutes={todayLoggedMinutes}
+              lastSavedSummary={lastSavedStudyBanner}
+              onDismissSavedSummary={() => setLastSavedStudyBanner(null)}
               onSelectSubject={studyRoom.setSelectedSubject}
-              onStart={studyRoom.start}
+              onStart={() => studyRoom.start(false)}
               onPause={studyRoom.pause}
-              onToggle={studyRoom.toggle}
+              onEnterFullscreen={() => studyRoom.setDisplayMode('fullscreen')}
+              onFloatTimer={() => studyRoom.setDisplayMode('floating')}
               onReset={studyRoom.reset}
-              onAddSession={handleAddSession}
+              onRequestStopModal={() => {
+                if (studyRoom.status === 'running') {
+                  studyRoom.pause();
+                }
+                setIsFinishModalOpen(true);
+              }}
               onOpenHistory={() => handleSelectView('history')}
             />
           </div>
@@ -1513,6 +1603,64 @@ export function App() {
         isOpen={isTotalResetModalOpen}
         onClose={() => setIsTotalResetModalOpen(false)}
         onConfirmTotalReset={handleTotalReset}
+      />
+
+      {studyRoom.hasSession && studyRoom.displayMode === 'fullscreen' && (
+        <StudyFullscreenOverlay
+          status={studyRoom.status}
+          elapsedMs={studyRoom.elapsedMs}
+          selectedSubject={studyRoom.selectedSubject}
+          dailyGoalHours={plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS}
+          todayLoggedMinutes={todayLoggedMinutes}
+          onTogglePause={() => studyRoom.toggle(true)}
+          onFloatTimer={() => studyRoom.setDisplayMode('floating')}
+          onBackToApp={() => {
+            studyRoom.setDisplayMode('background');
+            handleSelectView('overview');
+          }}
+          onStopAndLog={() => {
+            if (studyRoom.status === 'running') {
+              studyRoom.pause();
+            }
+            setIsFinishModalOpen(true);
+          }}
+        />
+      )}
+
+      {studyRoom.hasSession && studyRoom.displayMode === 'floating' && (
+        <FloatingStudyTimer
+          status={studyRoom.status}
+          elapsedMs={studyRoom.elapsedMs}
+          selectedSubject={studyRoom.selectedSubject}
+          dailyGoalHours={plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS}
+          todayLoggedMinutes={todayLoggedMinutes}
+          onTogglePause={() => studyRoom.toggle(true)}
+          onExpandFullscreen={() => studyRoom.setDisplayMode('fullscreen')}
+          onStopAndLog={() => {
+            if (studyRoom.status === 'running') {
+              studyRoom.pause();
+            }
+            setIsFinishModalOpen(true);
+          }}
+        />
+      )}
+
+      <StudyFinishModal
+        isOpen={isFinishModalOpen}
+        elapsedMs={studyRoom.elapsedMs}
+        initialSubject={studyRoom.selectedSubject}
+        subjectPresets={plannerState.profile.subjects}
+        onKeepStudying={() => setIsFinishModalOpen(false)}
+        onDiscard={() => {
+          setIsFinishModalOpen(false);
+          studyRoom.reset();
+        }}
+        onSaveSession={(entry) => {
+          handleAddSession(entry);
+          setIsFinishModalOpen(false);
+          studyRoom.reset();
+          setLastSavedStudyBanner(`Saved ${entry.subject} · ${entry.minutes}m`);
+        }}
       />
 
       {/* Post-Onboarding Target & Syllabus Setup Guide Modal */}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { StudyLog, SyllabusItem } from '../types/study';
+import type { StudyLog, SyllabusItem, SyllabusSubject } from '../types/study';
+import { computeDailyBalanceClock } from '../hooks/useStudyRoomTimer';
 import {
   addDaysISO,
   diffCalendarDays,
@@ -11,6 +12,7 @@ import {
   computeStudyStreaks,
   computeSubjectStats,
   computeSyllabusSummary,
+  computeTodayLoggedMinutes,
   computeWeeklyProgress,
   filterLogs,
   generateSmartAlerts,
@@ -19,6 +21,7 @@ import {
   sortLogsNewestFirst,
 } from './studyAnalytics';
 import {
+  hasMultipleSubjectsPattern,
   validateStudyEntryInput,
   validateSyllabusItemInput,
   validateTargetGoalInput,
@@ -390,5 +393,56 @@ describe('subjectCatalog track & stream resolver', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0]).toBe('Date,Subject,Minutes,Duration,Confidence,ConfidenceLabel');
     expect(lines[1]).toBe(`${TODAY},"Maths, ""Algebra""",90,1h 30m,4,Solid`);
+  });
+
+  it('computes daily remaining vs overtime (+HH:MM:SS), single-subject guard, and rich syllabus/streak coaching alerts', () => {
+    // 3h daily goal (10,800s); 120m logged today -> 01:00:00 left, then +00:15:30 once 75.5m elapse
+    const beforeQuota = computeDailyBalanceClock(3, 120, 0);
+    expect(beforeQuota.isOvertime).toBe(false);
+    expect(beforeQuota.formattedClock).toBe('01:00:00');
+
+    const afterQuota = computeDailyBalanceClock(3, 120, (75 * 60 + 30) * 1000);
+    expect(afterQuota.isOvertime).toBe(true);
+    expect(afterQuota.formattedClock).toBe('+00:15:30');
+
+    expect(hasMultipleSubjectsPattern('Maths, Science')).toBe(true);
+    expect(hasMultipleSubjectsPattern('Physics + Chemistry')).toBe(true);
+    expect(hasMultipleSubjectsPattern('Computer Science')).toBe(false);
+    expect(hasMultipleSubjectsPattern('C++')).toBe(false);
+
+    const syllabusSubjects: SyllabusSubject[] = [
+      {
+        id: 's-phys',
+        name: 'Physics',
+        chapters: [
+          { id: 'c1', title: 'Electrostatics', theoryDone: true, practiceDone: false, topics: [] },
+          { id: 'c2', title: 'Magnetism', theoryDone: true, practiceDone: false, topics: [] },
+        ],
+      },
+      {
+        id: 's-chem',
+        name: 'Chemistry',
+        chapters: [
+          { id: 'c3', title: 'Solutions', theoryDone: true, practiceDone: true, topics: [] },
+        ],
+      },
+    ];
+
+    const logs: StudyLog[] = [
+      { id: '1', date: addDaysISO(TODAY, -1), subject: 'Physics', minutes: 190, confidence: 4, createdAt: 100 },
+      { id: '2', date: addDaysISO(TODAY, -1), subject: 'Chemistry', minutes: 30, confidence: 3, createdAt: 110 },
+    ];
+    expect(computeTodayLoggedMinutes(logs, TODAY)).toBe(0);
+
+    const richAlerts = generateSmartAlerts(logs, 10, TODAY, null, undefined, {
+      dailyGoalHours: 3,
+      profileSubjects: ['Physics', 'Chemistry', 'Mathematics'],
+      syllabusSubjects,
+    });
+    expect(richAlerts.some((a) => a.category === 'streak' && a.severity === 'warning')).toBe(true);
+    expect(richAlerts.some((a) => a.category === 'practice_gap')).toBe(true);
+    expect(richAlerts.some((a) => a.category === 'daily')).toBe(true);
+    expect(richAlerts.some((a) => a.id === 'untouched-subjects' && a.message.includes('Mathematics'))).toBe(true);
+    expect(richAlerts.some((a) => a.id === 'weekly-subject-skew' && a.message.includes('Physics'))).toBe(true);
   });
 });

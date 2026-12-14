@@ -216,11 +216,15 @@ export interface StreakMetrics {
 export type AlertSeverity = 'warning' | 'info' | 'success';
 export type AlertCategory =
   | 'inactivity'
+  | 'daily'
+  | 'streak'
   | 'goal'
   | 'confidence'
   | 'empty'
   | 'burn_rate'
-  | 'syllabus';
+  | 'syllabus'
+  | 'practice_gap'
+  | 'balance';
 
 export interface SmartAlert {
   id: string;
@@ -228,6 +232,16 @@ export interface SmartAlert {
   category: AlertCategory;
   title: string;
   message: string;
+  actionLabel?: string;
+  actionView?: AppView;
+  actionSubject?: string;
+}
+
+export interface AlertEngineContext {
+  profileSubjects?: string[];
+  dailyGoalHours?: number;
+  className?: string;
+  syllabusSubjects?: SyllabusSubject[];
 }
 
 export interface PersistedUiState {

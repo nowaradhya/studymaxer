@@ -50,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds v3.1.7 + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.1.7');
+    // Footer holds v3.2.0 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.0');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -65,7 +65,7 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
 
     // Interactive feature tile updates detail panel
     fireEvent.click(screen.getByRole('tab', { name: /Live Study Room/i }));
-    expect(screen.getByRole('tabpanel')).toHaveTextContent(/Spacebar stopwatch/i);
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(/Fullscreen Spacebar stopwatch/i);
 
     fireEvent.click(screen.getAllByRole('button', { name: /Launch App/i })[1]);
     expect(window.location.pathname).toBe('/app');
@@ -427,7 +427,7 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(screen.getByRole('button', { name: /Daily:\s*4h\/d/i })).toBeInTheDocument();
   });
 
-  it('supports Live Study Room navigation below Home, Spacebar start/pause, and end-session logging prompt', () => {
+  it('supports Fullscreen Study Mode, Floating Timer, daily remaining/+overtime counter, and single-subject logging', () => {
     window.history.replaceState({}, '', '/app');
     render(<App />);
     signInWithNameAndClass('Riya', 'Class 10');
@@ -441,33 +441,60 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(tabs[0]).toHaveTextContent(/Overview/i);
     expect(tabs[1]).toHaveTextContent(/Study Room/i);
 
-    // Home Overview also provides direct Start Study launcher button
+    // Home Overview also provides direct Start Study launcher button & Daily Left counter
+    expect(screen.getByTestId('overview-daily-balance')).toHaveTextContent('03:00:00');
     fireEvent.click(screen.getByTestId('overview-open-study-btn'));
+
+    // Pre-start single-subject rule visible cleanly before starting & zero tip cards
     expect(screen.getByTestId('study-room-clock')).toHaveTextContent('00:00:00');
-    expect(screen.getByTestId('study-room-status')).toHaveTextContent(/Ready to Start/i);
+    expect(screen.getByTestId('study-room-daily-balance')).toHaveTextContent('03:00:00');
+    expect(screen.getByTestId('study-single-subject-rule')).toHaveTextContent(/1 subject per timer/i);
+    expect(screen.queryByText(/Zero pre-set timer/i)).not.toBeInTheDocument();
 
-    // Spacebar starts live session without preset time, then pauses on second press
+    // Pick Science before starting via single-subject radio chip
+    fireEvent.click(screen.getByRole('radio', { name: /^Science$/ }));
+
+    // Spacebar starts live session and automatically opens distraction-free Fullscreen Overlay
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });
-    expect(screen.getByTestId('study-room-status')).toHaveTextContent(/Live Studying/i);
+    const fsOverlay = screen.getByTestId('study-fullscreen-overlay');
+    expect(within(fsOverlay).getByTestId('study-fs-status')).toHaveTextContent(/Live/i);
+    expect(within(fsOverlay).getByTestId('study-fs-subject')).toHaveTextContent('Science');
+    expect(within(fsOverlay).getByTestId('study-fs-daily-balance')).toHaveTextContent('03:00:00');
 
+    // Second Spacebar inside Fullscreen pauses timer cleanly
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });
-    expect(screen.getByTestId('study-room-status')).toHaveTextContent(/Paused/i);
+    expect(within(fsOverlay).getByTestId('study-fs-status')).toHaveTextContent(/Paused/i);
 
-    // Stop & Log asks "What did you study?" with auto-filled minutes and full log validation
-    fireEvent.click(screen.getByTestId('study-finish-btn'));
+    // Float Timer minimizes Fullscreen and shows cross-device Floating Study Timer while allowing Overview access
+    fireEvent.click(screen.getByTestId('study-fs-float-btn'));
+    expect(screen.queryByTestId('study-fullscreen-overlay')).not.toBeInTheDocument();
+    const floating = screen.getByTestId('floating-study-timer');
+    expect(floating).toHaveTextContent('Science');
+
+    openView(/Overview/i);
+    expect(screen.getByTestId('floating-study-timer')).toBeInTheDocument();
+
+    // Stop & Log directly from Floating Timer opens "What did you study?" modal
+    fireEvent.click(screen.getByTestId('floating-stop-btn'));
     const finishDialog = screen.getByRole('dialog', { name: /What did you study\?/i });
     expect(within(finishDialog).getByLabelText(/Minutes Studied/i)).toHaveValue(1);
 
-    fireEvent.change(within(finishDialog).getByLabelText(/Minutes Studied/i), {
-      target: { value: '45' },
+    // Rejects multiple comma-separated subjects in one timer log
+    fireEvent.change(within(finishDialog).getByLabelText(/Subject Studied/i), {
+      target: { value: 'Maths, Science' },
     });
+    fireEvent.click(within(finishDialog).getByTestId('study-save-session-btn'));
+    expect(within(finishDialog).getByRole('alert')).toHaveTextContent(/1 subject per timer/i);
+
+    // Save 200m Science (> 3h daily target) -> Daily balance flips into +00:20:00 overtime
     fireEvent.click(within(finishDialog).getByRole('button', { name: /^Science$/ }));
+    fireEvent.change(within(finishDialog).getByLabelText(/Minutes Studied/i), {
+      target: { value: '200' },
+    });
     fireEvent.click(within(finishDialog).getByTestId('study-save-session-btn'));
 
-    expect(screen.getByTestId('study-room-saved-toast')).toHaveTextContent(/Saved Science · 45m/i);
-    expect(screen.getByTestId('study-room-clock')).toHaveTextContent('00:00:00');
-
-    openView(/Overview/i);
-    expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent(/45m/i);
+    expect(screen.queryByTestId('floating-study-timer')).not.toBeInTheDocument();
+    expect(screen.getByTestId('weekly-hours-total')).toHaveTextContent(/3h 20m/i);
+    expect(screen.getByTestId('overview-daily-balance')).toHaveTextContent('+00:20:00');
   });
 });

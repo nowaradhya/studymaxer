@@ -1,4 +1,5 @@
 import type {
+  AlertEngineContext,
   BurnRateMetrics,
   ConfidenceLevel,
   SmartAlert,
@@ -21,6 +22,7 @@ import {
   isValidISODate,
   isWithinRolling7Days,
 } from './dateUtils';
+import { calculateSyllabusMatrixMetrics } from './syllabusEngine';
 import { CONFIDENCE_LABELS, normalizeSubject } from './validation';
 
 /**
@@ -559,13 +561,29 @@ export function computeStudyStreaks(
   };
 }
 
+export function computeTodayLoggedMinutes(
+  logs: StudyLog[],
+  todayISO: string = getLocalISODate(),
+): number {
+  let total = 0;
+  for (const log of logs) {
+    if (log.date === todayISO) {
+      total += log.minutes;
+    }
+  }
+  return Math.round(total * 100) / 100;
+}
+
 /**
- * Generates dynamic, context-aware smart alerts (F6):
- * 1. Date-based inactivity detection per subject (>= 3 days since last session).
- * 2. Weekly target shortfall or completion alert from the rolling 7-day window.
- * 3. Low-confidence subject nudge when average confidence <= 2.5.
- * 4. Target-date burn rate pacing alert (when target goal is configured).
- * 5. High-priority syllabus revision alert (when topics need urgent review).
+ * Computes Smart Alerts (F6) across all student types, syllabi, daily goals, streaks, and pacing:
+ * - Date-based subject inactivity detection (>= 3 days) & untouched enrolled subjects
+ * - Daily goal remaining / overtime status
+ * - Streak protection warnings
+ * - Rolling 7-day weekly target shortfall / completion
+ * - Target-date / exam burn-rate pacing vs daily goal
+ * - Syllabus Mastery Matrix: Theory vs Practice imbalance, lagging subjects & 100% completion
+ * - Weakest subject low-confidence spotlight & High-priority revision topics
+ * - Weekly single-subject over-concentration balance check
  */
 export function generateSmartAlerts(
   logs: StudyLog[],
@@ -573,10 +591,15 @@ export function generateSmartAlerts(
   todayISO: string = getLocalISODate(),
   targetGoal?: TargetGoal | null,
   syllabusItems?: SyllabusItem[],
+  context?: AlertEngineContext,
 ): SmartAlert[] {
   const alerts: SmartAlert[] = [];
   const stats = computeSubjectStats(logs, todayISO);
   const progress = computeWeeklyProgress(logs, weeklyGoalHours, todayISO);
+  const streaks = computeStudyStreaks(logs, todayISO);
+  const todayMinutes = computeTodayLoggedMinutes(logs, todayISO);
+  const dailyGoalHours =
+    context?.dailyGoalHours && context.dailyGoalHours > 0 ? context.dailyGoalHours : undefined;
 
   // 1. Date-based subject inactivity detection (>= 3 days)
   const overdueSubjects = stats
@@ -595,6 +618,9 @@ export function generateSmartAlerts(
         category: 'inactivity',
         title: `${overdue.subject} inactivity`,
         message: `You haven’t studied ${overdue.subject} for ${overdue.daysSince} days. Time to revise it!`,
+        actionLabel: `Study ${overdue.subject}`,
+        actionView: 'study',
+        actionSubject: overdue.subject,
       });
     }
   } else if (stats.length > 0) {
@@ -611,11 +637,58 @@ export function generateSmartAlerts(
       severity: 'info',
       category: 'empty',
       title: 'No sessions logged yet',
-      message: 'Log your first study session to activate subject inactivity alerts and analytics.',
+      message: 'Start a session in Study Room or log study time to activate smart coaching signals.',
+      actionLabel: 'Open Study Room',
+      actionView: 'study',
     });
   }
 
-  // 2. Weekly target shortfall / completion alert
+  // 2. Daily Study Goal status (remaining vs overtime today)
+  if (dailyGoalHours !== undefined) {
+    const dailyGoalMins = Math.round(dailyGoalHours * 60);
+    const remainingMins = dailyGoalMins - todayMinutes;
+    if (remainingMins > 0) {
+      alerts.push({
+        id: 'daily-remaining',
+        severity: todayMinutes === 0 ? 'warning' : 'info',
+        category: 'daily',
+        title: 'Today’s daily goal',
+        message:
+          todayMinutes === 0
+            ? `${formatHoursLabel(dailyGoalHours)} left today — start your first session in Study Room.`
+            : `${formatDuration(remainingMins)} remaining to reach today’s ${formatHoursLabel(dailyGoalHours)} goal.`,
+        actionLabel: 'Start Study',
+        actionView: 'study',
+      });
+    } else {
+      const extraMins = Math.abs(Math.round(remainingMins));
+      alerts.push({
+        id: 'daily-complete',
+        severity: 'success',
+        category: 'daily',
+        title: 'Daily goal hit',
+        message:
+          extraMins > 0
+            ? `Completed today’s ${formatHoursLabel(dailyGoalHours)} target (+${formatDuration(extraMins)} extra studied).`
+            : `Completed today’s ${formatHoursLabel(dailyGoalHours)} target!`,
+      });
+    }
+  }
+
+  // 3. Streak protection signal
+  if (streaks.streakAtRisk && streaks.currentStreak >= 1) {
+    alerts.push({
+      id: 'streak-at-risk',
+      severity: 'warning',
+      category: 'streak',
+      title: `${streaks.currentStreak}-day streak at risk`,
+      message: `Log at least one session today to extend your ${streaks.currentStreak}-day study streak.`,
+      actionLabel: 'Save Streak',
+      actionView: 'study',
+    });
+  }
+
+  // 4. Weekly target shortfall / completion alert
   if (progress.remainingHours > 0) {
     alerts.push({
       id: 'weekly-shortfall',
@@ -623,6 +696,8 @@ export function generateSmartAlerts(
       category: 'goal',
       title: 'Weekly target pace',
       message: `You’re ${formatHoursLabel(progress.remainingHours)} short of this week’s target.`,
+      actionLabel: 'Start Study',
+      actionView: 'study',
     });
   } else {
     alerts.push({
@@ -634,10 +709,16 @@ export function generateSmartAlerts(
     });
   }
 
-  // 3. Target-date burn rate pacing alert
+  // 5. Target-date burn rate pacing alert (and mismatch with daily goal)
   if (targetGoal) {
     const burnRate = computeBurnRate(logs, targetGoal, todayISO);
     if (burnRate.isConfigured) {
+      const exceedsDaily =
+        burnRate.status === 'on_track' &&
+        dailyGoalHours !== undefined &&
+        burnRate.requiredHoursPerDay !== null &&
+        burnRate.requiredHoursPerDay > dailyGoalHours + 0.4;
+
       alerts.push({
         id: `burn-rate-${burnRate.status}`,
         severity:
@@ -645,17 +726,20 @@ export function generateSmartAlerts(
             ? 'success'
             : burnRate.status === 'past_due' ||
                 burnRate.status === 'due_today' ||
+                exceedsDaily ||
                 (burnRate.requiredHoursPerDay ?? 0) >= 3
               ? 'warning'
               : 'info',
         category: 'burn_rate',
         title: `Milestone pace (${burnRate.targetDate})`,
-        message: burnRate.summaryMessage,
+        message: exceedsDaily
+          ? `${burnRate.summaryMessage} Daily pace exceeds your ${dailyGoalHours}h/d setting.`
+          : burnRate.summaryMessage,
       });
     }
   }
 
-  // 4. Weakest subject low-confidence spotlight
+  // 6. Weakest subject low-confidence spotlight
   const weakest = getWeakestSubject(stats);
   if (weakest && weakest.averageConfidence <= 2.5) {
     alerts.push({
@@ -663,11 +747,116 @@ export function generateSmartAlerts(
       severity: 'warning',
       category: 'confidence',
       title: 'Low confidence spotlight',
-      message: `${weakest.subject} has your lowest confidence (${weakest.averageConfidence.toFixed(1)}/5 avg). Plan a targeted review block.`,
+      message: `${weakest.subject} has your lowest confidence (${weakest.averageConfidence.toFixed(1)}/5 avg). Plan a focused review session.`,
+      actionLabel: `Study ${weakest.subject}`,
+      actionView: 'study',
+      actionSubject: weakest.subject,
     });
   }
 
-  // 5. High-priority syllabus revision alert
+  // 7. Syllabus Mastery Matrix intelligence (Theory vs Practice gap & lagging subjects)
+  if (context?.syllabusSubjects && context.syllabusSubjects.length > 0) {
+    const matrix = calculateSyllabusMatrixMetrics(context.syllabusSubjects);
+    if (matrix.totalChapters > 0) {
+      if (matrix.masterPct === 100) {
+        alerts.push({
+          id: 'syllabus-matrix-complete',
+          severity: 'success',
+          category: 'syllabus',
+          title: 'Syllabus 100% mastered',
+          message: 'All syllabus Theory and Practice milestones are checked off. Focus on mock revisions!',
+          actionLabel: 'View Syllabus',
+          actionView: 'syllabus',
+        });
+      } else {
+        const subjectList = Object.values(matrix.subjectStats).filter((s) => s.totalChapters > 0);
+        if (matrix.theoryPct - matrix.practicePct >= 20) {
+          const biggestGapSub = [...subjectList].sort(
+            (a, b) => (b.theoryPct - b.practicePct) - (a.theoryPct - a.practicePct),
+          )[0];
+          alerts.push({
+            id: 'syllabus-practice-gap',
+            severity: 'warning',
+            category: 'practice_gap',
+            title: 'Theory–Practice gap',
+            message: `Theory is ${matrix.theoryPct}% vs ${matrix.practicePct}% Practice${biggestGapSub ? ` (widest in ${biggestGapSub.name})` : ''}. Shift into question practice!`,
+            actionLabel: 'Open Syllabus',
+            actionView: 'syllabus',
+          });
+        }
+
+        if (subjectList.length >= 2) {
+          const sortedByMastery = [...subjectList].sort(
+            (a, b) => a.completionPct - b.completionPct,
+          );
+          const lowestSub = sortedByMastery[0];
+          const highestSub = sortedByMastery[sortedByMastery.length - 1];
+          if (highestSub.completionPct - lowestSub.completionPct >= 25) {
+            alerts.push({
+              id: `syllabus-lag-${lowestSub.name.toLowerCase()}`,
+              severity: 'info',
+              category: 'syllabus',
+              title: `${lowestSub.name} syllabus lagging`,
+              message: `${lowestSub.name} is at ${lowestSub.completionPct}% mastery while ${highestSub.name} leads at ${highestSub.completionPct}%.`,
+              actionLabel: 'Open Syllabus',
+              actionView: 'syllabus',
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // 8. Enrolled subjects with zero logged sessions
+  if (context?.profileSubjects && context.profileSubjects.length > 0 && logs.length > 0) {
+    const loggedSet = new Set(stats.map((s) => s.subject.toLowerCase()));
+    const untouched = context.profileSubjects.filter(
+      (subj) => normalizeSubject(subj) && !loggedSet.has(normalizeSubject(subj).toLowerCase()),
+    );
+    if (untouched.length > 0) {
+      const sampleNames = untouched.slice(0, 2).join(', ');
+      const suffix = untouched.length > 2 ? ` (+${untouched.length - 2} more)` : '';
+      alerts.push({
+        id: 'untouched-subjects',
+        severity: 'info',
+        category: 'balance',
+        title: `${untouched.length} ${untouched.length === 1 ? 'subject' : 'subjects'} unlogged`,
+        message: `${sampleNames}${suffix} ${untouched.length === 1 ? 'has' : 'have'} 0 logged minutes so far.`,
+        actionLabel: `Start ${untouched[0]}`,
+        actionView: 'study',
+        actionSubject: untouched[0],
+      });
+    }
+  }
+
+  // 9. Weekly single-subject over-concentration check (>= 70% of 7-day time on >= 3h week)
+  if (progress.totalMinutesLast7Days >= 180) {
+    const weeklyLogs = logs.filter((l) => isWithinRolling7Days(l.date, todayISO));
+    const perSub7d = new Map<string, { label: string; mins: number }>();
+    for (const l of weeklyLogs) {
+      const cleaned = normalizeSubject(l.subject);
+      const k = cleaned.toLowerCase();
+      const prev = perSub7d.get(k);
+      perSub7d.set(k, { label: prev?.label ?? cleaned, mins: (prev?.mins ?? 0) + l.minutes });
+    }
+    if (perSub7d.size >= 2) {
+      const top = Array.from(perSub7d.values()).sort((a, b) => b.mins - a.mins)[0];
+      const sharePct = Math.round((top.mins / progress.totalMinutesLast7Days) * 100);
+      if (sharePct >= 70) {
+        alerts.push({
+          id: 'weekly-subject-skew',
+          severity: 'info',
+          category: 'balance',
+          title: 'Subject balance check',
+          message: `${top.label} accounts for ${sharePct}% of your last 7 days (${formatDuration(top.mins)}). Rotate another subject next.`,
+          actionLabel: 'Start Study',
+          actionView: 'study',
+        });
+      }
+    }
+  }
+
+  // 10. High-priority syllabus revision alert (Target Tracker items)
   if (syllabusItems && syllabusItems.length > 0) {
     const summary = computeSyllabusSummary(syllabusItems, logs, todayISO);
     if (summary.highPriorityTopics.length > 0) {
@@ -677,12 +866,20 @@ export function generateSmartAlerts(
         severity: 'warning',
         category: 'syllabus',
         title: 'Priority revision due',
-        message: `${summary.highPriorityTopics.length} syllabus ${summary.highPriorityTopics.length === 1 ? 'topic needs' : 'topics need'} attention — start with "${top.topic}" (${top.subject}).`,
+        message: `${summary.highPriorityTopics.length} target ${summary.highPriorityTopics.length === 1 ? 'topic needs' : 'topics need'} attention — start with "${top.topic}" (${top.subject}).`,
+        actionLabel: `Study ${top.subject}`,
+        actionView: 'study',
+        actionSubject: top.subject,
       });
     }
   }
 
-  return alerts;
+  const severityRank: Record<SmartAlert['severity'], number> = {
+    warning: 0,
+    info: 1,
+    success: 2,
+  };
+  return alerts.sort((a, b) => severityRank[a.severity] - severityRank[b.severity]);
 }
 
 function escapeCSVCell(value: string): string {

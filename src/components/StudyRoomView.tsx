@@ -1,146 +1,126 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
-  Clock,
-  Headphones,
   History,
   Keyboard,
+  Maximize2,
   Pause,
+  PictureInPicture2,
   Play,
   RotateCcw,
   Square,
-  X,
 } from 'lucide-react';
 import type { StudyRoomStatus } from '../hooks/useStudyRoomTimer';
-import { formatStopwatchParts } from '../hooks/useStudyRoomTimer';
-import type { ConfidenceLevel, ValidationErrors } from '../types/study';
-import { getLocalISODate } from '../utils/dateUtils';
-import { CONFIDENCE_LABELS, PRESET_SUBJECTS, validateStudyEntryInput } from '../utils/validation';
-import { ModalPortal } from './ModalPortal';
+import {
+  computeDailyBalanceClock,
+  formatStopwatchParts,
+} from '../hooks/useStudyRoomTimer';
+import {
+  PRESET_SUBJECTS,
+  hasMultipleSubjectsPattern,
+  normalizeSubject,
+} from '../utils/validation';
 
 interface StudyRoomViewProps {
-  isActive: boolean;
   status: StudyRoomStatus;
   elapsedMs: number;
   selectedSubject: string;
   subjectPresets: string[];
   dailyGoalHours: number;
+  todayLoggedMinutes: number;
+  lastSavedSummary: string | null;
+  onDismissSavedSummary: () => void;
   onSelectSubject: (subject: string) => void;
   onStart: () => void;
   onPause: () => void;
-  onToggle: () => void;
+  onEnterFullscreen: () => void;
+  onFloatTimer: () => void;
   onReset: () => void;
-  onAddSession: (entry: {
-    date: string;
-    subject: string;
-    minutes: number;
-    confidence: ConfidenceLevel;
-  }) => void;
+  onRequestStopModal: () => void;
   onOpenHistory: () => void;
 }
 
-const CONFIDENCE_LEVELS: ConfidenceLevel[] = [1, 2, 3, 4, 5];
-
 export function StudyRoomView({
-  isActive,
   status,
   elapsedMs,
   selectedSubject,
   subjectPresets,
   dailyGoalHours,
+  todayLoggedMinutes,
+  lastSavedSummary,
+  onDismissSavedSummary,
   onSelectSubject,
   onStart,
   onPause,
-  onToggle,
+  onEnterFullscreen,
+  onFloatTimer,
   onReset,
-  onAddSession,
+  onRequestStopModal,
   onOpenHistory,
 }: StudyRoomViewProps) {
-  const [isFinishModalOpen, setIsFinishModalOpen] = useState(false);
-  const [logDate, setLogDate] = useState(() => getLocalISODate());
-  const [logSubject, setLogSubject] = useState(selectedSubject);
-  const [logMinutes, setLogMinutes] = useState('1');
-  const [logConfidence, setLogConfidence] = useState<ConfidenceLevel | null>(4);
-  const [errors, setErrors] = useState<ValidationErrors>({});
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [customDraft, setCustomDraft] = useState('');
+  const [showCustomInput, setShowCustomInput] = useState(false);
+  const [subjectError, setSubjectError] = useState<string | null>(null);
 
   const presets = subjectPresets.length > 0 ? subjectPresets : [...PRESET_SUBJECTS];
   const clock = formatStopwatchParts(elapsedMs);
+  const daily = computeDailyBalanceClock(dailyGoalHours, todayLoggedMinutes, elapsedMs);
   const hasElapsed = status !== 'idle' || elapsedMs >= 1000;
+  const activeSubject = normalizeSubject(selectedSubject) || presets[0];
 
-  // Laptop Spacebar shortcut: Start / Pause / Resume without pre-setting duration
+  // Auto-ensure one default subject is selected in idle if user has none chosen yet
   useEffect(() => {
-    if (!isActive || isFinishModalOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' && event.key !== ' ') return;
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      setSavedNotice(null);
-      onToggle();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isActive, isFinishModalOpen, onToggle]);
-
-  const handleOpenFinishModal = () => {
-    if (status === 'running') {
-      onPause();
+    if (!selectedSubject && presets.length > 0) {
+      onSelectSubject(presets[0]);
     }
-    const autoMinutes = Math.max(1, Math.round(elapsedMs / 60000));
-    setLogDate(getLocalISODate());
-    setLogSubject(selectedSubject || '');
-    setLogMinutes(String(autoMinutes));
-    setLogConfidence(4);
-    setErrors({});
-    setIsFinishModalOpen(true);
-  };
+  }, [selectedSubject, presets, onSelectSubject]);
 
-  const handleSaveCompletedSession = (event: React.FormEvent) => {
-    event.preventDefault();
-    const validation = validateStudyEntryInput({
-      date: logDate,
-      subject: logSubject,
-      minutes: logMinutes,
-      confidence: logConfidence,
-    });
-
-    if (!validation.isValid || !validation.parsed) {
-      setErrors(validation.errors);
+  const handleApplyCustom = () => {
+    const cleaned = normalizeSubject(customDraft);
+    if (!cleaned) {
+      setSubjectError('Enter 1 subject name.');
       return;
     }
-
-    onAddSession(validation.parsed);
-    setIsFinishModalOpen(false);
-    setErrors({});
-    onReset();
-    setSavedNotice(`Saved ${validation.parsed.subject} · ${validation.parsed.minutes}m to your study log.`);
+    if (hasMultipleSubjectsPattern(cleaned)) {
+      setSubjectError('Only 1 subject per timer — finish this before starting another.');
+      return;
+    }
+    setSubjectError(null);
+    onSelectSubject(cleaned);
+    setShowCustomInput(false);
+    setCustomDraft('');
   };
 
-  const handleDiscardSession = () => {
-    setIsFinishModalOpen(false);
-    setErrors({});
-    onReset();
+  const handleStartClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.blur();
+    if (!activeSubject) {
+      setSubjectError('Pick 1 subject before starting.');
+      return;
+    }
+    if (hasMultipleSubjectsPattern(activeSubject)) {
+      setSubjectError('Only 1 subject allowed per timer.');
+      return;
+    }
+    setSubjectError(null);
+    onDismissSavedSummary();
+    onSelectSubject(activeSubject);
+    onStart();
   };
 
   return (
-    <section className="study-room-layout" aria-label="Live Study Environment">
+    <section className="study-room-layout" aria-label="Study Room">
       <div className={`card study-room-stage ${status === 'running' ? 'is-running' : ''}`}>
+        {/* Top Row: Live Daily Remaining / +Overtime + Status */}
         <div className="study-room-head">
           <div className="study-room-status-group">
+            <div
+              className={`study-daily-pill mono ${daily.isOvertime ? 'is-overtime' : ''}`}
+              data-testid="study-room-daily-balance"
+            >
+              <span className="study-daily-label">{daily.label}</span>
+              <strong>{daily.formattedClock}</strong>
+            </div>
+
             <span
               className={`pill-tag mono ${
                 status === 'running'
@@ -155,55 +135,47 @@ export function StudyRoomView({
                 className={`study-status-dot ${status === 'running' ? 'is-live' : ''}`}
                 aria-hidden="true"
               />
-              {status === 'running'
-                ? 'Live Studying'
-                : status === 'paused'
-                  ? 'Paused'
-                  : 'Ready to Start'}
+              {status === 'running' ? 'Live' : status === 'paused' ? 'Paused' : 'Ready'}
             </span>
-            <span className="pill-tag mono">Daily Goal: {dailyGoalHours}h</span>
           </div>
 
-          <span className="study-shortcut-hint mono" title="Press Spacebar on keyboard to Start or Pause">
+          <span className="study-shortcut-hint mono">
             <Keyboard size={13} />
             Space: Start / Pause
           </span>
         </div>
 
-        {/* Central Distraction-Free Clock */}
+        {/* Pure Tabular Stopwatch */}
         <div className="study-clock-center">
           <div className={`study-clock-ring ${status === 'running' ? 'is-active' : ''}`}>
-            <p className="study-clock-eyebrow mono">
-              {selectedSubject ? `Focus · ${selectedSubject}` : 'Open Session · No Time Limit'}
-            </p>
+            <p className="study-clock-eyebrow mono">{activeSubject}</p>
             <div className="study-clock-readout mono" data-testid="study-room-clock">
               {clock.full}
             </div>
-            <p className="study-clock-sub">
-              {status === 'idle'
-                ? 'Just sit down and start. Log what you studied when you stop.'
-                : status === 'running'
-                  ? 'Timer running in background across tabs. Press Space or Pause anytime.'
-                  : 'Session paused. Resume or click Stop & Log to save your minutes.'}
-            </p>
           </div>
         </div>
 
-        {/* Optional Quick Subject Focus Chips */}
-        <div className="study-subject-bar" aria-label="Focus subject tag">
-          <span className="field-label" style={{ marginBottom: 0 }}>
-            Studying now (optional):
+        {/* Pre-Start Single-Subject Logic (clean 1-line rule + single-select chips) */}
+        <div className="study-subject-bar" aria-label="Single subject selector">
+          <span className="study-single-rule mono" data-testid="study-single-subject-rule">
+            1 subject per timer · finish &amp; stop before starting next subject
           </span>
-          <div className="chip-row">
+
+          <div className="chip-row" role="radiogroup" aria-label="Select one subject">
             {presets.map((subj) => {
-              const active = selectedSubject === subj;
+              const isSelected = activeSubject === subj;
               return (
                 <button
                   key={subj}
                   type="button"
-                  className={`chip ${active ? 'is-selected' : ''}`}
+                  role="radio"
+                  aria-checked={isSelected}
+                  disabled={hasElapsed}
+                  className={`chip ${isSelected ? 'is-selected' : ''}`}
                   onClick={(e) => {
-                    onSelectSubject(active ? '' : subj);
+                    onSelectSubject(subj);
+                    setSubjectError(null);
+                    setShowCustomInput(false);
                     e.currentTarget.blur();
                   }}
                 >
@@ -211,46 +183,103 @@ export function StudyRoomView({
                 </button>
               );
             })}
+            {!hasElapsed && !presets.includes(activeSubject) && activeSubject && (
+              <span className="chip is-selected">{activeSubject}</span>
+            )}
+            {!hasElapsed && (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  setShowCustomInput((prev) => !prev);
+                  setSubjectError(null);
+                }}
+              >
+                + Other
+              </button>
+            )}
           </div>
+
+          {showCustomInput && !hasElapsed && (
+            <div className="study-custom-subject-row">
+              <input
+                type="text"
+                className="input input-sm"
+                placeholder="1 subject name"
+                maxLength={60}
+                value={customDraft}
+                onChange={(e) => {
+                  setCustomDraft(e.target.value);
+                  setSubjectError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleApplyCustom();
+                  }
+                }}
+              />
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleApplyCustom}>
+                Set
+              </button>
+            </div>
+          )}
+
+          {subjectError && (
+            <span className="field-error" role="alert">
+              {subjectError}
+            </span>
+          )}
         </div>
 
-        {/* Primary Controls */}
+        {/* Controls */}
         <div className="study-controls-row">
           {status !== 'running' ? (
             <button
               type="button"
               className="btn btn-primary study-main-btn"
-              onClick={(e) => {
-                setSavedNotice(null);
-                onStart();
-                e.currentTarget.blur();
-              }}
+              onClick={handleStartClick}
               data-testid="study-start-btn"
             >
               <Play size={16} />
-              {status === 'paused' ? 'Resume Study' : 'Start Study'}
+              {status === 'paused' ? 'Resume Full Screen' : 'Start Study'}
             </button>
           ) : (
-            <button
-              type="button"
-              className="btn btn-accent study-main-btn"
-              onClick={(e) => {
-                onPause();
-                e.currentTarget.blur();
-              }}
-              data-testid="study-pause-btn"
-            >
-              <Pause size={16} />
-              Pause
-            </button>
+            <>
+              <button
+                type="button"
+                className="btn btn-primary study-main-btn"
+                onClick={onEnterFullscreen}
+              >
+                <Maximize2 size={15} />
+                Full Screen
+              </button>
+              <button
+                type="button"
+                className="btn btn-accent study-main-btn"
+                onClick={(e) => {
+                  onPause();
+                  e.currentTarget.blur();
+                }}
+                data-testid="study-pause-btn"
+              >
+                <Pause size={16} />
+                Pause
+              </button>
+            </>
           )}
 
           {hasElapsed && (
             <>
+              <button type="button" className="btn btn-sm" onClick={onFloatTimer}>
+                <PictureInPicture2 size={14} />
+                Float Timer
+              </button>
+
               <button
                 type="button"
                 className="btn btn-lime study-stop-btn"
-                onClick={handleOpenFinishModal}
+                onClick={onRequestStopModal}
                 data-testid="study-finish-btn"
               >
                 <Square size={14} />
@@ -274,231 +303,19 @@ export function StudyRoomView({
           )}
         </div>
 
-        {savedNotice && (
+        {lastSavedSummary && (
           <div className="study-saved-toast" role="status" data-testid="study-room-saved-toast">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
               <CheckCircle2 size={16} />
-              {savedNotice}
+              {lastSavedSummary} — ready for next subject
             </span>
             <button type="button" className="btn btn-sm" onClick={onOpenHistory}>
               <History size={13} />
-              View History
+              History
             </button>
           </div>
         )}
       </div>
-
-      {/* Compact How-It-Works Cards */}
-      <div className="study-room-tips">
-        <div className="study-tip-card">
-          <Headphones size={16} />
-          <div>
-            <strong>Zero pre-set timer</strong>
-            <span>Start studying right away. Your session minutes flow automatically into your log.</span>
-          </div>
-        </div>
-        <div className="study-tip-card">
-          <Keyboard size={16} />
-          <div>
-            <strong>Spacebar control</strong>
-            <span>Tap Space on desktop to start or pause instantly while your hands stay on the desk.</span>
-          </div>
-        </div>
-        <div className="study-tip-card">
-          <Clock size={16} />
-          <div>
-            <strong>Auto-filled session prompt</strong>
-            <span>Hit Stop &amp; Log to answer “What did you study?” with subject, minutes &amp; confidence.</span>
-          </div>
-        </div>
-      </div>
-
-      {/* End-Session Modal: "What did you study?" */}
-      {isFinishModalOpen && (
-        <ModalPortal onClose={() => setIsFinishModalOpen(false)}>
-          <div
-            className="install-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="finish-study-title"
-          >
-            <div className="install-modal" style={{ maxWidth: 520, maxHeight: '90vh', overflowY: 'auto' }}>
-              <div className="card-header" style={{ marginBottom: '0.85rem' }}>
-                <div>
-                  <p className="card-eyebrow">Session Ended · Recorded {clock.full}</p>
-                  <h3 id="finish-study-title" className="card-title">
-                    What did you study?
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-icon btn-sm"
-                  onClick={() => setIsFinishModalOpen(false)}
-                  aria-label="Keep studying"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveCompletedSession} className="form-stack" noValidate>
-                <div className="study-modal-duration-pill mono">
-                  <Clock size={14} />
-                  <span>
-                    Timer elapsed: <strong>{clock.full}</strong> &rarr; auto-filled{' '}
-                    <strong>{Math.max(1, Math.round(elapsedMs / 60000))} min</strong>
-                  </span>
-                </div>
-
-                <div className="study-modal-row">
-                  <div className="field">
-                    <label htmlFor="study-finish-date" className="field-label">
-                      Date
-                    </label>
-                    <input
-                      id="study-finish-date"
-                      type="date"
-                      className={`input mono ${errors.date ? 'input--error' : ''}`}
-                      value={logDate}
-                      onChange={(e) => {
-                        setLogDate(e.target.value);
-                        setErrors((prev) => ({ ...prev, date: undefined }));
-                      }}
-                    />
-                    {errors.date && (
-                      <span className="field-error" role="alert">
-                        {errors.date}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="study-finish-minutes" className="field-label">
-                      Minutes Studied
-                    </label>
-                    <input
-                      id="study-finish-minutes"
-                      type="number"
-                      min="1"
-                      max="1440"
-                      step="1"
-                      className={`input mono ${errors.minutes ? 'input--error' : ''}`}
-                      value={logMinutes}
-                      onChange={(e) => {
-                        setLogMinutes(e.target.value);
-                        setErrors((prev) => ({ ...prev, minutes: undefined }));
-                      }}
-                    />
-                    {errors.minutes && (
-                      <span className="field-error" role="alert">
-                        {errors.minutes}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="study-finish-subject" className="field-label">
-                    Subject Studied
-                  </label>
-                  <div className="chip-row" style={{ marginBottom: '0.35rem' }}>
-                    {presets.map((subj) => (
-                      <button
-                        key={subj}
-                        type="button"
-                        className={`chip ${logSubject === subj ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setLogSubject(subj);
-                          setErrors((prev) => ({ ...prev, subject: undefined }));
-                        }}
-                      >
-                        {subj}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    id="study-finish-subject"
-                    type="text"
-                    placeholder="Pick a subject above or type here"
-                    maxLength={60}
-                    className={`input ${errors.subject ? 'input--error' : ''}`}
-                    value={logSubject}
-                    onChange={(e) => {
-                      setLogSubject(e.target.value);
-                      setErrors((prev) => ({ ...prev, subject: undefined }));
-                    }}
-                  />
-                  {errors.subject && (
-                    <span className="field-error" role="alert">
-                      {errors.subject}
-                    </span>
-                  )}
-                </div>
-
-                <div className="field">
-                  <span className="field-label" id="study-finish-conf-label">
-                    Confidence After Session (1–5)
-                  </span>
-                  <div
-                    className="confidence-grid"
-                    role="radiogroup"
-                    aria-labelledby="study-finish-conf-label"
-                  >
-                    {CONFIDENCE_LEVELS.map((level) => (
-                      <button
-                        key={level}
-                        type="button"
-                        role="radio"
-                        aria-checked={logConfidence === level}
-                        className={`conf-btn ${logConfidence === level ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setLogConfidence(level);
-                          setErrors((prev) => ({ ...prev, confidence: undefined }));
-                        }}
-                      >
-                        <span className="conf-btn-num">{level}</span>
-                        <span className="conf-btn-label">{CONFIDENCE_LABELS[level]}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {errors.confidence && (
-                    <span className="field-error" role="alert">
-                      {errors.confidence}
-                    </span>
-                  )}
-                </div>
-
-                <div className="study-modal-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={handleDiscardSession}
-                    style={{ color: 'var(--coral-ink)' }}
-                  >
-                    Discard Timer
-                  </button>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => setIsFinishModalOpen(false)}
-                    >
-                      Keep Studying
-                    </button>
-                    <button
-                      type="submit"
-                      className="btn btn-primary btn-sm"
-                      data-testid="study-save-session-btn"
-                    >
-                      <CheckCircle2 size={14} />
-                      Save Study Session
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-          </div>
-        </ModalPortal>
-      )}
     </section>
   );
 }

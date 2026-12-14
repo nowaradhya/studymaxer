@@ -3,9 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 export const STUDY_ROOM_STORAGE_KEY = 'studymaxer_study_room_v1';
 
 export type StudyRoomStatus = 'idle' | 'running' | 'paused';
+export type StudyDisplayMode = 'fullscreen' | 'floating' | 'background';
 
 interface PersistedStudyRoom {
   status: StudyRoomStatus;
+  displayMode: StudyDisplayMode;
   accumulatedMs: number;
   startedAtMs: number | null;
   selectedSubject: string;
@@ -13,6 +15,7 @@ interface PersistedStudyRoom {
 
 const DEFAULT_PERSISTED: PersistedStudyRoom = {
   status: 'idle',
+  displayMode: 'background',
   accumulatedMs: 0,
   startedAtMs: null,
   selectedSubject: '',
@@ -26,6 +29,14 @@ function readPersistedRoom(): PersistedStudyRoom {
     const parsed = JSON.parse(raw) as Partial<PersistedStudyRoom>;
     const status: StudyRoomStatus =
       parsed.status === 'running' || parsed.status === 'paused' ? parsed.status : 'idle';
+    const displayMode: StudyDisplayMode =
+      parsed.displayMode === 'fullscreen' ||
+      parsed.displayMode === 'floating' ||
+      parsed.displayMode === 'background'
+        ? parsed.displayMode
+        : status === 'running'
+          ? 'fullscreen'
+          : 'background';
     const accumulatedMs =
       typeof parsed.accumulatedMs === 'number' &&
       Number.isFinite(parsed.accumulatedMs) &&
@@ -44,7 +55,7 @@ function readPersistedRoom(): PersistedStudyRoom {
     if (status === 'running' && startedAtMs === null) {
       return { ...DEFAULT_PERSISTED, selectedSubject };
     }
-    return { status, accumulatedMs, startedAtMs, selectedSubject };
+    return { status, displayMode, accumulatedMs, startedAtMs, selectedSubject };
   } catch {
     return DEFAULT_PERSISTED;
   }
@@ -57,6 +68,14 @@ function writePersistedRoom(state: PersistedStudyRoom): void {
   } catch {
     // Ignore storage restriction errors gracefully
   }
+}
+
+export function formatSecondsHMS(totalSecondsInput: number): string {
+  const totalSeconds = Math.max(0, Math.floor(totalSecondsInput));
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = totalSeconds % 60;
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 export function formatStopwatchParts(elapsedMs: number): {
@@ -78,6 +97,55 @@ export function formatStopwatchParts(elapsedMs: number): {
   const full = `${hours}:${minutes}:${seconds}`;
   const compact = hrs > 0 ? `${hrs}:${minutes}:${seconds}` : `${minutes}:${seconds}`;
   return { hours, minutes, seconds, full, compact, totalSeconds };
+}
+
+export interface DailyBalanceClock {
+  dailyGoalSeconds: number;
+  usedTodaySeconds: number;
+  remainingSeconds: number;
+  overtimeSeconds: number;
+  isOvertime: boolean;
+  formattedClock: string;
+  label: string;
+}
+
+/**
+ * Computes real-time remaining daily study quota vs live overtime (`+HH:MM:SS`) once exceeded.
+ */
+export function computeDailyBalanceClock(
+  dailyGoalHours: number,
+  todayLoggedMinutes: number,
+  elapsedMs: number,
+): DailyBalanceClock {
+  const safeDailyHours = dailyGoalHours > 0 ? dailyGoalHours : 3;
+  const dailyGoalSeconds = Math.round(safeDailyHours * 3600);
+  const todayLoggedSeconds = Math.max(0, Math.round(todayLoggedMinutes * 60));
+  const elapsedSeconds = Math.floor(Math.max(0, elapsedMs) / 1000);
+  const usedTodaySeconds = todayLoggedSeconds + elapsedSeconds;
+  const delta = dailyGoalSeconds - usedTodaySeconds;
+
+  if (delta > 0) {
+    return {
+      dailyGoalSeconds,
+      usedTodaySeconds,
+      remainingSeconds: delta,
+      overtimeSeconds: 0,
+      isOvertime: false,
+      formattedClock: formatSecondsHMS(delta),
+      label: 'Daily left',
+    };
+  }
+
+  const overtimeSeconds = Math.abs(delta);
+  return {
+    dailyGoalSeconds,
+    usedTodaySeconds,
+    remainingSeconds: 0,
+    overtimeSeconds,
+    isOvertime: true,
+    formattedClock: `+${formatSecondsHMS(overtimeSeconds)}`,
+    label: overtimeSeconds > 0 ? 'Daily extra' : 'Daily goal hit',
+  };
 }
 
 export function useStudyRoomTimer() {
@@ -103,15 +171,18 @@ export function useStudyRoomTimer() {
       ? Math.max(0, nowMs - room.startedAtMs)
       : 0);
 
-  const start = useCallback(() => {
+  const start = useCallback((preserveDisplay: boolean = false) => {
     const now = Date.now();
     setNowMs(now);
     setRoom((prev) => {
-      if (prev.status === 'running') return prev;
+      if (prev.status === 'running') {
+        return preserveDisplay ? prev : { ...prev, displayMode: 'fullscreen' };
+      }
       return {
         ...prev,
         status: 'running',
         startedAtMs: now,
+        displayMode: preserveDisplay ? prev.displayMode : 'fullscreen',
       };
     });
   }, []);
@@ -131,7 +202,7 @@ export function useStudyRoomTimer() {
     });
   }, []);
 
-  const toggle = useCallback(() => {
+  const toggle = useCallback((preserveDisplay: boolean = false) => {
     const now = Date.now();
     setNowMs(now);
     setRoom((prev) => {
@@ -148,6 +219,7 @@ export function useStudyRoomTimer() {
         ...prev,
         status: 'running',
         startedAtMs: now,
+        displayMode: preserveDisplay ? prev.displayMode : 'fullscreen',
       };
     });
   }, []);
@@ -160,6 +232,13 @@ export function useStudyRoomTimer() {
     }));
   }, []);
 
+  const setDisplayMode = useCallback((displayMode: StudyDisplayMode) => {
+    setRoom((prev) => ({
+      ...prev,
+      displayMode,
+    }));
+  }, []);
+
   const setSelectedSubject = useCallback((subject: string) => {
     setRoom((prev) => ({
       ...prev,
@@ -169,12 +248,14 @@ export function useStudyRoomTimer() {
 
   return {
     status: room.status,
+    displayMode: room.displayMode,
     elapsedMs,
     isRunning: room.status === 'running',
     isPaused: room.status === 'paused',
     hasSession: room.status !== 'idle' || elapsedMs >= 1000,
     selectedSubject: room.selectedSubject,
     setSelectedSubject,
+    setDisplayMode,
     start,
     pause,
     toggle,

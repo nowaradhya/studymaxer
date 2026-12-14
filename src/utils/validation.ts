@@ -35,6 +35,18 @@ export function normalizeSubject(raw: string): string {
   return raw.trim().replace(/\s+/g, ' ');
 }
 
+/**
+ * Flags obvious multi-subject lists (e.g. "Maths, Science" or "Physics + Chemistry")
+ * while keeping legitimate single subjects such as "C++" or "Computer Science" valid.
+ */
+export function hasMultipleSubjectsPattern(raw: string): boolean {
+  const cleaned = normalizeSubject(raw);
+  if (!cleaned) return false;
+  if (/[,;]/.test(cleaned)) return true;
+  if (/\s+\+\s+|\s+&\s+|\s+\/\s+|\s+and\s+/i.test(cleaned)) return true;
+  return false;
+}
+
 export function validateStudyEntryInput(draft: StudyEntryDraft): {
   isValid: boolean;
   errors: ValidationErrors;

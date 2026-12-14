@@ -92,7 +92,7 @@ const ALL_APP_TILES = [
     icon: Headphones,
     tag: '07',
     title: 'Live Study Room',
-    summary: 'Open-ended Spacebar stopwatch: pause, resume & auto-log what you studied.',
+    summary: 'Fullscreen Spacebar stopwatch, floating mini timer, daily balance & 1-subject log.',
   },
   {
     id: 'offline',
@@ -347,7 +347,7 @@ export function LandingPage({
                     </div>
                     <div className="landing-study-clock mono">00:42:18</div>
                     <span className="mono" style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-                      No pre-set duration &rarr; Stop &amp; Log asks what you studied
+                      Fullscreen focus &bull; Floating mini timer &bull; Daily left / +extra
                     </span>
                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                       <span className="pill-tag pill-tag--lime mono">Pause / Resume</span>
