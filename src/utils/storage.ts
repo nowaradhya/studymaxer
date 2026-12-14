@@ -1,8 +1,11 @@
 import type {
   AppMode,
+  AppView,
   PersistedState,
+  PersistedUiState,
   StreamOption,
   StudentProfile,
+  StudyFilters,
   StudyLog,
   SyllabusChapter,
   SyllabusItem,
@@ -390,6 +393,68 @@ function normalizeSyllabusSubjects(raw: unknown): SyllabusSubject[] | null {
   return parsed;
 }
 
+const VALID_APP_VIEWS: readonly AppView[] = ['overview', 'target', 'syllabus', 'log', 'history'];
+
+function normalizeHistoryFilters(raw: unknown): StudyFilters | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const f = raw as Record<string, unknown>;
+  const subject = typeof f.subject === 'string' && f.subject.trim() ? f.subject : 'ALL';
+  const fromDate =
+    typeof f.fromDate === 'string' && (f.fromDate === '' || isValidISODate(f.fromDate))
+      ? f.fromDate
+      : '';
+  const toDate =
+    typeof f.toDate === 'string' && (f.toDate === '' || isValidISODate(f.toDate))
+      ? f.toDate
+      : '';
+  const query = typeof f.query === 'string' ? f.query : '';
+  return { subject, fromDate, toDate, query };
+}
+
+function normalizeUiState(raw: unknown): PersistedUiState {
+  if (!raw || typeof raw !== 'object') return {};
+  const u = raw as Record<string, unknown>;
+
+  const activeView =
+    typeof u.activeView === 'string' && VALID_APP_VIEWS.includes(u.activeView as AppView)
+      ? (u.activeView as AppView)
+      : undefined;
+
+  let syllabusAccordionState: Record<string, boolean> | undefined;
+  if (u.syllabusAccordionState && typeof u.syllabusAccordionState === 'object') {
+    const cleanMap: Record<string, boolean> = {};
+    for (const [key, val] of Object.entries(u.syllabusAccordionState as Record<string, unknown>)) {
+      if (typeof val === 'boolean') {
+        cleanMap[key] = val;
+      }
+    }
+    syllabusAccordionState = cleanMap;
+  }
+
+  const syllabusActiveSubjectId =
+    typeof u.syllabusActiveSubjectId === 'string' && u.syllabusActiveSubjectId.trim()
+      ? u.syllabusActiveSubjectId
+      : undefined;
+  const syllabusSearchQuery =
+    typeof u.syllabusSearchQuery === 'string' ? u.syllabusSearchQuery : undefined;
+  const historyFilters = normalizeHistoryFilters(u.historyFilters);
+  const targetViewFilter =
+    u.targetViewFilter === 'all' || u.targetViewFilter === 'priority'
+      ? u.targetViewFilter
+      : undefined;
+  const chartScope = u.chartScope === 'all' || u.chartScope === '7d' ? u.chartScope : undefined;
+
+  return {
+    activeView,
+    syllabusAccordionState,
+    syllabusActiveSubjectId,
+    syllabusSearchQuery,
+    historyFilters,
+    targetViewFilter,
+    chartScope,
+  };
+}
+
 function normalizePersistedProfile(item: unknown): StudentProfile | null {
   if (!item || typeof item !== 'object') return null;
   const candidate = item as Record<string, unknown>;
@@ -518,6 +583,7 @@ export function loadPlannerState(
       syllabusItems: validSyllabus,
       syllabusSubjects: validSyllabusSubjects,
       targetGoal: validTargetGoal,
+      uiState: normalizeUiState(parsed.uiState),
     };
   } catch {
     const fallback = createInitialState(mode, todayISO);

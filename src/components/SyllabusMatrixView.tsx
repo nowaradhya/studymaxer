@@ -43,6 +43,12 @@ interface SyllabusMatrixViewProps {
   subjects: SyllabusSubject[];
   profile: StudentProfile;
   targetGoal: TargetGoal | null;
+  expandedSubjects?: Record<string, boolean>;
+  onExpandedSubjectsChange?: (next: Record<string, boolean>) => void;
+  activeSubjectId?: string;
+  onActiveSubjectIdChange?: (next: string) => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (next: string) => void;
   onChangeSubjects: (nextSubjects: SyllabusSubject[], toastMsg?: string) => void;
   onUpdateTargetGoal: (goal: TargetGoal | null) => void;
 }
@@ -135,12 +141,36 @@ export function SyllabusMatrixView({
   subjects,
   profile,
   targetGoal,
+  expandedSubjects: controlledExpanded,
+  onExpandedSubjectsChange,
+  activeSubjectId: controlledActiveSubjectId,
+  onActiveSubjectIdChange,
+  searchQuery: controlledSearchQuery,
+  onSearchQueryChange,
   onChangeSubjects,
   onUpdateTargetGoal,
 }: SyllabusMatrixViewProps) {
-  const [activeSubjectId, setActiveSubjectId] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({});
+  const [localActiveSubjectId, setLocalActiveSubjectId] = useState<string>('all');
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const [localExpandedSubjects, setLocalExpandedSubjects] = useState<Record<string, boolean>>({});
+
+  const activeSubjectId = controlledActiveSubjectId ?? localActiveSubjectId;
+  const setActiveSubjectId = (next: string) => {
+    if (onActiveSubjectIdChange) onActiveSubjectIdChange(next);
+    else setLocalActiveSubjectId(next);
+  };
+
+  const searchQuery = controlledSearchQuery ?? localSearchQuery;
+  const setSearchQuery = (next: string) => {
+    if (onSearchQueryChange) onSearchQueryChange(next);
+    else setLocalSearchQuery(next);
+  };
+
+  const expandedSubjects = controlledExpanded ?? localExpandedSubjects;
+  const setExpandedSubjects = (next: Record<string, boolean>) => {
+    if (onExpandedSubjectsChange) onExpandedSubjectsChange(next);
+    else setLocalExpandedSubjects(next);
+  };
   const [addingTopicForChapter, setAddingTopicForChapter] = useState<string | null>(null);
   const [inlineTopicDraft, setInlineTopicDraft] = useState('');
   const [promptCopied, setPromptCopied] = useState(false);
@@ -284,10 +314,28 @@ export function SyllabusMatrixView({
       .filter((sub) => sub.chapters.length > 0);
   }, [subjects, activeSubjectId, cleanSearch]);
 
+  const hasAnyAccordionChoice = Object.keys(expandedSubjects).length > 0;
+
   const isSubjectExpanded = (subjectId: string, index: number): boolean => {
     if (activeSubjectId !== 'all' || cleanSearch.length > 0) return true;
     if (expandedSubjects[subjectId] !== undefined) return expandedSubjects[subjectId];
-    return index === 0;
+    return !hasAnyAccordionChoice && index === 0;
+  };
+
+  const handleToggleAccordion = (subjectId: string) => {
+    const baseMap: Record<string, boolean> = hasAnyAccordionChoice
+      ? { ...expandedSubjects }
+      : Object.fromEntries(subjects.map((s, idx) => [s.id, idx === 0]));
+    baseMap[subjectId] = !Boolean(baseMap[subjectId]);
+    setExpandedSubjects(baseMap);
+  };
+
+  const ensureSubjectExpanded = (subjectId: string, targetSubjects: SyllabusSubject[]) => {
+    const baseMap: Record<string, boolean> = hasAnyAccordionChoice
+      ? { ...expandedSubjects }
+      : Object.fromEntries(targetSubjects.map((s, idx) => [s.id, idx === 0]));
+    baseMap[subjectId] = true;
+    setExpandedSubjects(baseMap);
   };
 
   const handleToggleChapterMilestone = (
@@ -378,18 +426,19 @@ export function SyllabusMatrixView({
           name: cleanSubj,
           chapters: [newChapter],
         };
+        const updatedSubjects = [...subjects, createdSubject];
         onChangeSubjects(
-          [...subjects, createdSubject],
+          updatedSubjects,
           `Added ${cleanSubj} · ${cleanTitle}`,
         );
-        setExpandedSubjects((prev) => ({ ...prev, [createdSubject.id]: true }));
+        ensureSubjectExpanded(createdSubject.id, updatedSubjects);
       }
     } else {
       const next = subjects.map((s) =>
         s.id === modalSubjectId ? { ...s, chapters: [...s.chapters, newChapter] } : s,
       );
       onChangeSubjects(next, `Added chapter "${cleanTitle}"`);
-      setExpandedSubjects((prev) => ({ ...prev, [modalSubjectId]: true }));
+      ensureSubjectExpanded(modalSubjectId, next);
     }
 
     setIsAddChapterOpen(false);
@@ -1028,12 +1077,7 @@ export function SyllabusMatrixView({
                   type="button"
                   className="subject-accordion-trigger"
                   aria-expanded={expanded}
-                  onClick={() =>
-                    setExpandedSubjects((prev) => ({
-                      ...prev,
-                      [sub.id]: !expanded,
-                    }))
-                  }
+                  onClick={() => handleToggleAccordion(sub.id)}
                 >
                   <div className="subject-accordion-left">
                     {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
@@ -1288,7 +1332,7 @@ export function SyllabusMatrixView({
 
       {/* Modal 0: Set / Edit Main Target */}
       {isTargetModalOpen && (
-        <ModalPortal>
+        <ModalPortal onClose={() => setIsTargetModalOpen(false)}>
           <div
             className="install-modal-backdrop"
             role="dialog"
@@ -1420,7 +1464,7 @@ export function SyllabusMatrixView({
 
       {/* Modal 1: Add Chapter */}
       {isAddChapterOpen && (
-        <ModalPortal>
+        <ModalPortal onClose={() => setIsAddChapterOpen(false)}>
           <div
             className="install-modal-backdrop"
             role="dialog"
@@ -1541,7 +1585,7 @@ export function SyllabusMatrixView({
 
       {/* Modal 2: Paste Plain-Text Syllabus Importer (with AI Prompt Copy) */}
       {isPasteModalOpen && (
-        <ModalPortal>
+        <ModalPortal onClose={() => setIsPasteModalOpen(false)}>
           <div
             className="install-modal-backdrop"
             role="dialog"
@@ -1652,7 +1696,7 @@ export function SyllabusMatrixView({
 
       {/* Modal 3: Offline Share Progress Card */}
       {isShareOpen && (
-        <ModalPortal>
+        <ModalPortal onClose={() => setIsShareOpen(false)}>
           <div
             className="install-modal-backdrop"
             role="dialog"
@@ -1712,7 +1756,7 @@ export function SyllabusMatrixView({
 
       {/* Modal 4: Silent Early Completion Celebration (ZERO SOUND!) */}
       {isVictoryOpen && (
-        <ModalPortal>
+        <ModalPortal onClose={() => setIsVictoryOpen(false)}>
           <div
             className="install-modal-backdrop"
             role="dialog"

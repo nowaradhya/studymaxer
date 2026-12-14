@@ -5,12 +5,23 @@ import { formatDuration } from '../utils/studyAnalytics';
 
 interface SubjectChartProps {
   subjectStats: SubjectStats[];
+  scope?: 'all' | '7d';
+  onScopeChange?: (next: 'all' | '7d') => void;
 }
 
 const BAR_COLORS = ['#2563eb', '#c8f96f', '#ff4d2e', '#f59e0b', '#10b981', '#8b5cf6'];
 
-export function SubjectChart({ subjectStats }: SubjectChartProps) {
-  const [scope, setScope] = useState<'all' | '7d'>('all');
+export function SubjectChart({
+  subjectStats,
+  scope: controlledScope,
+  onScopeChange,
+}: SubjectChartProps) {
+  const [localScope, setLocalScope] = useState<'all' | '7d'>('all');
+  const scope = controlledScope ?? localScope;
+  const setScope = (next: 'all' | '7d') => {
+    if (onScopeChange) onScopeChange(next);
+    else setLocalScope(next);
+  };
 
   const rows = subjectStats
     .map((stat, index) => ({

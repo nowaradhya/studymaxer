@@ -256,7 +256,7 @@ export function AvatarCropModal({
   const initials = (studentName || 'S').trim().slice(0, 1).toUpperCase();
 
   return (
-    <ModalPortal>
+    <ModalPortal onClose={onClose}>
       <div
         className="install-modal-backdrop"
         role="dialog"

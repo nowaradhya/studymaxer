@@ -24,6 +24,8 @@ import {
 interface SyllabusTrackerProps {
   summary: SyllabusSummary;
   subjectPresets?: readonly string[];
+  viewFilter?: 'all' | 'priority';
+  onViewFilterChange?: (next: 'all' | 'priority') => void;
   onAddTopic: (item: {
     subject: string;
     topic: string;
@@ -60,6 +62,8 @@ function getStatusPillClass(status: SyllabusStatus): string {
 export function SyllabusTracker({
   summary,
   subjectPresets = PRESET_SUBJECTS,
+  viewFilter: controlledViewFilter,
+  onViewFilterChange,
   onAddTopic,
   onUpdateTopic,
   onChangeTopicStatus,
@@ -67,7 +71,12 @@ export function SyllabusTracker({
   onQuickReviseSubject,
 }: SyllabusTrackerProps) {
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [viewFilter, setViewFilter] = useState<'all' | 'priority'>('all');
+  const [localViewFilter, setLocalViewFilter] = useState<'all' | 'priority'>('all');
+  const viewFilter = controlledViewFilter ?? localViewFilter;
+  const setViewFilter = (next: 'all' | 'priority') => {
+    if (onViewFilterChange) onViewFilterChange(next);
+    else setLocalViewFilter(next);
+  };
 
   const [subject, setSubject] = useState('');
   const [topic, setTopic] = useState('');

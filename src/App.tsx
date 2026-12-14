@@ -40,6 +40,7 @@ import type {
   AppView,
   ConfidenceLevel,
   PersistedState,
+  PersistedUiState,
   StreamOption,
   StudentProfile,
   StudyFilters,
@@ -112,20 +113,22 @@ function generateId(prefix = 'item'): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+const EMPTY_FILTERS: StudyFilters = {
+  subject: 'ALL',
+  fromDate: '',
+  toDate: '',
+  query: '',
+};
+
 export function App() {
   const [todayISO] = useState<string>(() => getLocalISODate());
   const [route, setRoute] = useState<AppRoute>(() => getRouteFromLocation());
   const mode = routeToMode(route);
-  const [activeView, setActiveView] = useState<AppView>('overview');
   const [plannerState, setPlannerState] = useState<PersistedState>(() =>
     loadPlannerState(routeToMode(getRouteFromLocation()), getLocalISODate()),
   );
-  const [filters, setFilters] = useState<StudyFilters>({
-    subject: 'ALL',
-    fromDate: '',
-    toDate: '',
-    query: '',
-  });
+  const activeView: AppView = plannerState.uiState?.activeView ?? 'overview';
+  const filters: StudyFilters = plannerState.uiState?.historyFilters ?? EMPTY_FILTERS;
   const [prefillSubject, setPrefillSubject] = useState<string | null>(null);
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
   const [isDpModalOpen, setIsDpModalOpen] = useState(false);
@@ -158,8 +161,6 @@ export function App() {
       if (nextRoute !== 'landing') {
         setPlannerState(loadPlannerState(routeToMode(nextRoute), todayISO));
       }
-      setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
-      setActiveView('overview');
     };
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -198,6 +199,23 @@ export function App() {
     };
   }, []);
 
+  const updateUiState = useCallback((patch: Partial<PersistedUiState>) => {
+    setPlannerState((prev) => ({
+      ...prev,
+      uiState: {
+        ...(prev.uiState ?? {}),
+        ...patch,
+      },
+    }));
+  }, []);
+
+  const setFilters = useCallback(
+    (nextFilters: StudyFilters) => {
+      updateUiState({ historyFilters: nextFilters });
+    },
+    [updateUiState],
+  );
+
   const handleNavigateRoute = useCallback(
     (targetRoute: AppRoute) => {
       const targetPath = routeToPath(targetRoute);
@@ -207,18 +225,19 @@ export function App() {
       setRoute(targetRoute);
       if (targetRoute !== 'landing') {
         setPlannerState(loadPlannerState(routeToMode(targetRoute), todayISO));
-        setActiveView('overview');
       }
-      setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
       window.scrollTo?.({ top: 0, behavior: 'smooth' });
     },
     [todayISO],
   );
 
-  const handleSelectView = useCallback((view: AppView) => {
-    setActiveView(view);
-    window.scrollTo?.({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleSelectView = useCallback(
+    (view: AppView) => {
+      updateUiState({ activeView: view });
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    },
+    [updateUiState],
+  );
 
   const handleLogin = useCallback(
     (profile: StudentProfile) => {
@@ -233,8 +252,11 @@ export function App() {
           prev.syllabusSubjects.length > 0
             ? prev.syllabusSubjects
             : buildEmptySyllabusSubjectsFromList(profile.subjects),
+        uiState: {
+          ...(prev.uiState ?? {}),
+          activeView: 'overview',
+        },
       }));
-      setActiveView('overview');
       if (!hasExistingChapters) {
         setIsSyllabusGuideOpen(true);
       }
@@ -254,8 +276,6 @@ export function App() {
     const freshToday = getLocalISODate();
     const nextState = createInitialState('sample', freshToday);
     setPlannerState(nextState);
-    setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
-    setActiveView('overview');
     showToast('Demo reset');
   }, [showToast]);
 
@@ -548,8 +568,10 @@ export function App() {
       syllabusItems: [],
       syllabusSubjects: [],
       targetGoal: null,
+      uiState: {
+        activeView: prev.uiState?.activeView ?? 'overview',
+      },
     }));
-    setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
     showToast('Cleared all study data');
   }, [showToast]);
 
@@ -563,8 +585,10 @@ export function App() {
       syllabusItems: createSampleSyllabusItems(freshToday),
       syllabusSubjects: createSampleSyllabusSubjects(),
       targetGoal: createSampleTargetGoal(freshToday),
+      uiState: {
+        activeView: prev.uiState?.activeView ?? 'overview',
+      },
     }));
-    setFilters({ subject: 'ALL', fromDate: '', toDate: '', query: '' });
     showToast('Sample data reloaded');
   }, [showToast]);
 
@@ -597,11 +621,14 @@ export function App() {
     [showToast],
   );
 
-  const handleQuickLogSubject = useCallback((subject: string) => {
-    setPrefillSubject(subject);
-    setActiveView('log');
-    window.scrollTo?.({ top: 0, behavior: 'smooth' });
-  }, []);
+  const handleQuickLogSubject = useCallback(
+    (subject: string) => {
+      setPrefillSubject(subject);
+      updateUiState({ activeView: 'log' });
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    },
+    [updateUiState],
+  );
 
   const handleUpdateProfileSubjects = useCallback(
     (result: { stream?: StreamOption; subjects: string[] }) => {
@@ -624,7 +651,7 @@ export function App() {
   );
 
   const installModal = showManualHint && (
-    <ModalPortal>
+    <ModalPortal onClose={dismissManualHint}>
       <div
         className="install-modal-backdrop"
         role="dialog"
@@ -1114,7 +1141,11 @@ export function App() {
             />
             <div className="overview-visuals-grid">
               <Weekly3DTracker logs={plannerState.logs} todayISO={todayISO} />
-              <SubjectChart subjectStats={subjectStats} />
+              <SubjectChart
+                subjectStats={subjectStats}
+                scope={plannerState.uiState?.chartScope}
+                onScopeChange={(nextScope) => updateUiState({ chartScope: nextScope })}
+              />
             </div>
           </div>
         )}
@@ -1183,6 +1214,10 @@ export function App() {
             <SyllabusTracker
               summary={syllabusSummary}
               subjectPresets={plannerState.profile.subjects}
+              viewFilter={plannerState.uiState?.targetViewFilter}
+              onViewFilterChange={(nextFilter) =>
+                updateUiState({ targetViewFilter: nextFilter })
+              }
               onAddTopic={handleAddTopic}
               onUpdateTopic={handleUpdateTopic}
               onChangeTopicStatus={handleChangeTopicStatus}
@@ -1203,6 +1238,18 @@ export function App() {
                   getDeterministicCartoonAvatar(plannerState.profile.name),
               }}
               targetGoal={plannerState.targetGoal}
+              expandedSubjects={plannerState.uiState?.syllabusAccordionState}
+              onExpandedSubjectsChange={(nextMap) =>
+                updateUiState({ syllabusAccordionState: nextMap })
+              }
+              activeSubjectId={plannerState.uiState?.syllabusActiveSubjectId}
+              onActiveSubjectIdChange={(nextId) =>
+                updateUiState({ syllabusActiveSubjectId: nextId })
+              }
+              searchQuery={plannerState.uiState?.syllabusSearchQuery}
+              onSearchQueryChange={(nextQuery) =>
+                updateUiState({ syllabusSearchQuery: nextQuery })
+              }
               onChangeSubjects={handleChangeSyllabusSubjects}
               onUpdateTargetGoal={handleUpdateTargetGoal}
             />
@@ -1288,7 +1335,7 @@ export function App() {
 
       {/* Post-Onboarding Target & Syllabus Setup Guide Modal */}
       {isSyllabusGuideOpen && (
-        <ModalPortal>
+        <ModalPortal onClose={() => setIsSyllabusGuideOpen(false)}>
           <div
             className="install-modal-backdrop"
             role="dialog"

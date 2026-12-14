@@ -30,6 +30,51 @@ function formatClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+const TIMER_STORAGE_KEY = 'studymaxer_focus_timer_v1';
+
+interface SavedTimerSnapshot {
+  timerOpen: boolean;
+  timerMode: TimerPresetMode;
+  isRunning: boolean;
+  accumulatedMs: number;
+  startedAtMs: number | null;
+  sprintDone: boolean;
+}
+
+function loadTimerSnapshot(): SavedTimerSnapshot {
+  const fallback: SavedTimerSnapshot = {
+    timerOpen: false,
+    timerMode: 25,
+    isRunning: false,
+    accumulatedMs: 0,
+    startedAtMs: null,
+    sprintDone: false,
+  };
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.sessionStorage.getItem(TIMER_STORAGE_KEY);
+    if (!raw) return fallback;
+    const p = JSON.parse(raw) as Partial<SavedTimerSnapshot>;
+    const timerMode: TimerPresetMode =
+      p.timerMode === 'stopwatch' || p.timerMode === 25 || p.timerMode === 45
+        ? p.timerMode
+        : 25;
+    return {
+      timerOpen: Boolean(p.timerOpen),
+      timerMode,
+      isRunning: Boolean(p.isRunning && typeof p.startedAtMs === 'number'),
+      accumulatedMs:
+        typeof p.accumulatedMs === 'number' && Number.isFinite(p.accumulatedMs)
+          ? Math.max(0, p.accumulatedMs)
+          : 0,
+      startedAtMs: typeof p.startedAtMs === 'number' ? p.startedAtMs : null,
+      sprintDone: Boolean(p.sprintDone),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export function StudyEntryForm({
   subjectPresets = PRESET_SUBJECTS,
   prefillSubject,
@@ -45,14 +90,36 @@ export function StudyEntryForm({
   const [confidence, setConfidence] = useState<number | null>(3);
   const [errors, setErrors] = useState<ValidationErrors>({});
 
-  // Drift-free Focus Sprint Timer state
-  const [timerOpen, setTimerOpen] = useState(false);
-  const [timerMode, setTimerMode] = useState<TimerPresetMode>(25);
-  const [isRunning, setIsRunning] = useState(false);
-  const [accumulatedMs, setAccumulatedMs] = useState(0);
+  // Drift-free Focus Sprint Timer state (persisted across tab switches)
+  const initialTimer = useRef<SavedTimerSnapshot | null>(null);
+  if (initialTimer.current === null) {
+    initialTimer.current = loadTimerSnapshot();
+  }
+  const [timerOpen, setTimerOpen] = useState(initialTimer.current.timerOpen);
+  const [timerMode, setTimerMode] = useState<TimerPresetMode>(initialTimer.current.timerMode);
+  const [isRunning, setIsRunning] = useState(initialTimer.current.isRunning);
+  const [accumulatedMs, setAccumulatedMs] = useState(initialTimer.current.accumulatedMs);
   const [tickNow, setTickNow] = useState(() => Date.now());
-  const startedAtRef = useRef<number | null>(null);
-  const [sprintDone, setSprintDone] = useState(false);
+  const startedAtRef = useRef<number | null>(initialTimer.current.startedAtMs);
+  const [sprintDone, setSprintDone] = useState(initialTimer.current.sprintDone);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        TIMER_STORAGE_KEY,
+        JSON.stringify({
+          timerOpen,
+          timerMode,
+          isRunning,
+          accumulatedMs,
+          startedAtMs: startedAtRef.current,
+          sprintDone,
+        }),
+      );
+    } catch {
+      // Ignore storage failures
+    }
+  }, [timerOpen, timerMode, isRunning, accumulatedMs, sprintDone]);
 
   const subjectInputRef = useRef<HTMLInputElement>(null);
 

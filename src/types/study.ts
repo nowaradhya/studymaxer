@@ -229,6 +229,16 @@ export interface SmartAlert {
   message: string;
 }
 
+export interface PersistedUiState {
+  activeView?: AppView;
+  syllabusAccordionState?: Record<string, boolean>;
+  syllabusActiveSubjectId?: string;
+  syllabusSearchQuery?: string;
+  historyFilters?: StudyFilters;
+  targetViewFilter?: 'all' | 'priority';
+  chartScope?: 'all' | '7d';
+}
+
 export interface PersistedState {
   version: 1;
   hasInitialized: boolean;
@@ -238,4 +248,5 @@ export interface PersistedState {
   syllabusItems: SyllabusItem[];
   syllabusSubjects: SyllabusSubject[];
   targetGoal: TargetGoal | null;
+  uiState?: PersistedUiState;
 }

@@ -100,7 +100,7 @@ export function SubjectPickerModal({
         );
 
   return (
-    <ModalPortal>
+    <ModalPortal onClose={onClose}>
       <div
         className="install-modal-backdrop animate-fade"
         role="dialog"

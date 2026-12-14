@@ -27,6 +27,7 @@ function openView(name: RegExp) {
 describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, Theme, F1–F6)', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState({}, '', '/');
     document.documentElement.setAttribute('data-theme', 'dark');
   });
@@ -49,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds version + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent(/v\d+\.\d+\.\d+/);
+    // Footer holds v3.0.1 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.0.1');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -279,5 +280,59 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
 
     fireEvent.click(screen.getByRole('button', { name: /Undo/i }));
     expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(6);
+  });
+
+  it('persists Syllabus accordion open/closed states and History filters across tab switches and page reloads', () => {
+    window.history.replaceState({}, '', '/demo');
+    const firstMount = render(<App />);
+    signInWithNameAndClass('Demo User', 'Class 10');
+
+    openView(/Syllabus/i);
+    const mathsBtn = screen.getByRole('button', { name: /^Maths\s+\d/i });
+    const scienceBtn = screen.getByRole('button', { name: /^Science\s+\d/i });
+    expect(mathsBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(scienceBtn).toHaveAttribute('aria-expanded', 'false');
+
+    // Close Maths and open Science
+    fireEvent.click(mathsBtn);
+    fireEvent.click(scienceBtn);
+    expect(mathsBtn).toHaveAttribute('aria-expanded', 'false');
+    expect(scienceBtn).toHaveAttribute('aria-expanded', 'true');
+
+    // Switch to History and apply filter
+    openView(/History/i);
+    fireEvent.change(screen.getByLabelText(/^Subject$/i, { selector: 'select' }), {
+      target: { value: 'Science' },
+    });
+    expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(1);
+
+    // Switch back to Syllabus — Maths must stay closed and Science must stay open
+    openView(/Syllabus/i);
+    expect(screen.getByRole('button', { name: /^Maths\s+\d/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: /^Science\s+\d/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+
+    // Simulate full browser reload while still in Syllabus
+    firstMount.unmount();
+    render(<App />);
+    expect(screen.getByTestId('syllabus-matrix-view')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Maths\s+\d/i })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.getByRole('button', { name: /^Science\s+\d/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+
+    // Switch back to History — Subject filter should still be preserved!
+    openView(/History/i);
+    expect(screen.getByLabelText(/^Subject$/i, { selector: 'select' })).toHaveValue('Science');
+    expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(1);
   });
 });
