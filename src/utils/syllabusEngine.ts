@@ -468,6 +468,38 @@ function drawRoundedRect(
 }
 
 /**
+ * Generates a ready-to-copy prompt for any AI assistant (ChatGPT, Gemini, Claude)
+ * tailored to the student's class/exam so the AI outputs the exact format expected by `parsePlainSyllabusText`.
+ */
+export function buildAiSyllabusPrompt(
+  className: string,
+  subjects: string[],
+  targetTitle?: string,
+): string {
+  const trackLabel = [targetTitle?.trim(), className?.trim()]
+    .filter(Boolean)
+    .filter((v, i, arr) => arr.indexOf(v) === i)
+    .join(' — ') || 'My Class / Target Exam';
+  const subjectList =
+    subjects.length > 0 ? subjects.join(', ') : 'my subjects';
+
+  return `Generate the complete chapter-by-chapter syllabus for "${trackLabel}" covering ${subjectList}.
+
+STRICT OUTPUT RULES (follow exact format, no intro text, no notes, no markdown code fences):
+- Start each subject with: # Subject Name
+- List chapters cleanly as numbered lines: 1. Chapter Name
+- List key subtopics under each chapter starting with a hyphen: - Subtopic Name
+
+Example format:
+# Physics
+1. Electrostatics
+- Coulomb Law
+- Electric Field
+2. Current Electricity
+- Ohm Law`;
+}
+
+/**
  * Generates an offline PNG Progress Snapshot card on Canvas with user DP (or initials),
  * Master / Theory / Practice percentages, and per-subject progress bars.
  */

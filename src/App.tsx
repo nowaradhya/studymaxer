@@ -23,6 +23,7 @@ import {
 import { AvatarCropModal } from './components/AvatarCropModal';
 import { DashboardOverview } from './components/DashboardOverview';
 import { LandingPage } from './components/LandingPage';
+import { ModalPortal } from './components/ModalPortal';
 import { ProfileOnboarding } from './components/ProfileOnboarding';
 import { StudyEntryForm } from './components/StudyEntryForm';
 import { StudyHistory } from './components/StudyHistory';
@@ -128,6 +129,7 @@ export function App() {
   const [prefillSubject, setPrefillSubject] = useState<string | null>(null);
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
   const [isDpModalOpen, setIsDpModalOpen] = useState(false);
+  const [isSyllabusGuideOpen, setIsSyllabusGuideOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true,
@@ -220,6 +222,9 @@ export function App() {
 
   const handleLogin = useCallback(
     (profile: StudentProfile) => {
+      const hasExistingChapters = plannerState.syllabusSubjects.some(
+        (s) => s.chapters.length > 0,
+      );
       setPlannerState((prev) => ({
         ...prev,
         hasInitialized: true,
@@ -230,9 +235,12 @@ export function App() {
             : buildEmptySyllabusSubjectsFromList(profile.subjects),
       }));
       setActiveView('overview');
+      if (!hasExistingChapters) {
+        setIsSyllabusGuideOpen(true);
+      }
       showToast(`Welcome, ${profile.name}`);
     },
-    [showToast],
+    [plannerState.syllabusSubjects, showToast],
   );
 
   const handleLogout = useCallback(() => {
@@ -616,52 +624,54 @@ export function App() {
   );
 
   const installModal = showManualHint && (
-    <div
-      className="install-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="install-modal-title"
-    >
-      <div className="install-modal">
-        <div className="card-header">
-          <div>
-            <p className="card-eyebrow">Offline App</p>
-            <h2 id="install-modal-title" className="card-title">
-              Install Study Maxer
-            </h2>
+    <ModalPortal>
+      <div
+        className="install-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="install-modal-title"
+      >
+        <div className="install-modal">
+          <div className="card-header">
+            <div>
+              <p className="card-eyebrow">Offline App</p>
+              <h2 id="install-modal-title" className="card-title">
+                Install Study Maxer
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="btn btn-icon btn-sm"
+              onClick={dismissManualHint}
+              aria-label="Close install guide"
+            >
+              <X size={14} />
+            </button>
           </div>
+          <ul style={{ margin: '0 0 1rem', paddingLeft: '1.2rem', fontSize: '0.85rem' }}>
+            <li>
+              <strong>Android:</strong> Browser menu <strong>⋮</strong> →{' '}
+              <strong>Install app</strong>
+            </li>
+            <li>
+              <strong>iOS Safari:</strong> Tap <strong>Share</strong> →{' '}
+              <strong>Add to Home Screen</strong>
+            </li>
+            <li>
+              <strong>Desktop:</strong> Click the <strong>Install</strong> icon in the address bar
+            </li>
+          </ul>
           <button
             type="button"
-            className="btn btn-icon btn-sm"
+            className="btn btn-primary"
+            style={{ width: '100%' }}
             onClick={dismissManualHint}
-            aria-label="Close install guide"
           >
-            <X size={14} />
+            Done
           </button>
         </div>
-        <ul style={{ margin: '0 0 1rem', paddingLeft: '1.2rem', fontSize: '0.85rem' }}>
-          <li>
-            <strong>Android:</strong> Browser menu <strong>⋮</strong> →{' '}
-            <strong>Install app</strong>
-          </li>
-          <li>
-            <strong>iOS Safari:</strong> Tap <strong>Share</strong> →{' '}
-            <strong>Add to Home Screen</strong>
-          </li>
-          <li>
-            <strong>Desktop:</strong> Click the <strong>Install</strong> icon in the address bar
-          </li>
-        </ul>
-        <button
-          type="button"
-          className="btn btn-primary"
-          style={{ width: '100%' }}
-          onClick={dismissManualHint}
-        >
-          Done
-        </button>
       </div>
-    </div>
+    </ModalPortal>
   );
 
   if (route === 'landing') {
@@ -700,11 +710,14 @@ export function App() {
     );
   }
 
+  const syllabusNeedsSetup = syllabusMatrixMetrics.totalChapters === 0;
+
   const navItems: Array<{
     id: AppView;
     label: string;
     shortLabel: string;
     badge?: string | number;
+    isNew?: boolean;
     icon: typeof LayoutDashboard;
   }> = [
     {
@@ -727,10 +740,8 @@ export function App() {
       id: 'syllabus',
       label: 'Syllabus',
       shortLabel: 'Syllabus',
-      badge:
-        syllabusMatrixMetrics.totalChapters > 0
-          ? `${syllabusMatrixMetrics.masterPct}%`
-          : undefined,
+      badge: syllabusNeedsSetup ? 'NEW' : `${syllabusMatrixMetrics.masterPct}%`,
+      isNew: syllabusNeedsSetup,
       icon: BookOpenCheck,
     },
     {
@@ -841,7 +852,10 @@ export function App() {
                   {item.label}
                 </span>
                 {item.badge !== undefined && (
-                  <span className="pill-tag mono" style={{ fontSize: '0.7rem' }}>
+                  <span
+                    className={`pill-tag mono ${item.isNew ? 'pill-tag--lime' : ''}`}
+                    style={{ fontSize: '0.68rem' }}
+                  >
                     {item.badge}
                   </span>
                 )}
@@ -1169,11 +1183,6 @@ export function App() {
             <SyllabusTracker
               summary={syllabusSummary}
               subjectPresets={plannerState.profile.subjects}
-              targetGoal={plannerState.targetGoal}
-              burnRate={burnRate}
-              defaultTargetTitle={plannerState.profile.className}
-              onUpdateTargetGoal={handleUpdateTargetGoal}
-              onOpenSyllabus={() => handleSelectView('syllabus')}
               onAddTopic={handleAddTopic}
               onUpdateTopic={handleUpdateTopic}
               onChangeTopicStatus={handleChangeTopicStatus}
@@ -1195,7 +1204,7 @@ export function App() {
               }}
               targetGoal={plannerState.targetGoal}
               onChangeSubjects={handleChangeSyllabusSubjects}
-              onOpenTargetTab={() => handleSelectView('target')}
+              onUpdateTargetGoal={handleUpdateTargetGoal}
             />
           </div>
         )}
@@ -1245,6 +1254,11 @@ export function App() {
               className={`mobile-nav-link ${isActive ? 'is-active' : ''}`}
               onClick={() => handleSelectView(item.id)}
             >
+              {item.isNew && (
+                <span className="mobile-nav-new-pill mono" aria-label="New feature">
+                  NEW
+                </span>
+              )}
               <Icon size={14} />
               {item.shortLabel}
             </button>
@@ -1271,6 +1285,70 @@ export function App() {
         onClose={() => setIsDpModalOpen(false)}
         onSaveAvatar={handleSaveAvatar}
       />
+
+      {/* Post-Onboarding Target & Syllabus Setup Guide Modal */}
+      {isSyllabusGuideOpen && (
+        <ModalPortal>
+          <div
+            className="install-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="syllabus-guide-title"
+          >
+            <div className="install-modal" style={{ maxWidth: 460 }}>
+              <div className="card-header" style={{ marginBottom: '0.75rem' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.2rem' }}>
+                    <span className="pill-tag pill-tag--lime mono">NEW</span>
+                    <span className="card-eyebrow">Quick Syllabus Setup</span>
+                  </div>
+                  <h2 id="syllabus-guide-title" className="card-title">
+                    Set Target &amp; Add Syllabus
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-icon btn-sm"
+                  onClick={() => setIsSyllabusGuideOpen(false)}
+                  aria-label="Close setup guide"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              <ol className="guide-steps-list">
+                <li>
+                  <strong>Set your Main Exam Target:</strong> choose your exam name, deadline date, and study hours inside <strong>Syllabus</strong>.
+                </li>
+                <li>
+                  <strong>Copy AI Syllabus Prompt:</strong> tap <strong>Copy AI Prompt</strong>, paste it in any AI (ChatGPT, Gemini, Claude) for your class, and paste the reply to unlock live <strong>Theory &amp; Practice %</strong> tracking.
+                </li>
+              </ol>
+
+              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: '0.9rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setIsSyllabusGuideOpen(false)}
+                >
+                  Later
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-launch btn-sm"
+                  onClick={() => {
+                    setIsSyllabusGuideOpen(false);
+                    handleSelectView('syllabus');
+                  }}
+                >
+                  <BookOpenCheck size={14} />
+                  Open Syllabus Setup
+                </button>
+              </div>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
 
       {/* Instant feedback + Undo toast */}
       {toast && (

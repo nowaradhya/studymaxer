@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SyllabusSubject } from '../types/study';
 import {
+  buildAiSyllabusPrompt,
   calculateSyllabusMatrixMetrics,
   formatTimeSavedBeforeDeadline,
   parsePlainSyllabusText,
@@ -110,5 +111,14 @@ describe('syllabusEngine', () => {
     const completion = new Date('2026-05-01T09:00:00Z').getTime();
     const deadline = completion + (2 * 24 + 5) * 60 * 60 * 1000 + 15 * 60 * 1000;
     expect(formatTimeSavedBeforeDeadline(deadline, completion)).toBe('2 Days, 5 Hours & 15 Mins');
+  });
+
+  it('builds a custom AI syllabus prompt with exact parser instructions', () => {
+    const prompt = buildAiSyllabusPrompt('Class 12', ['Physics', 'Chemistry'], 'JEE Main');
+    expect(prompt).toContain('JEE Main');
+    expect(prompt).toContain('Physics, Chemistry');
+    expect(prompt).toContain('# Subject Name');
+    expect(prompt).toContain('1. Chapter Name');
+    expect(prompt).toContain('- Subtopic Name');
   });
 });

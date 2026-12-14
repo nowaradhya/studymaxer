@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
-  BookOpen,
   CalendarClock,
   Check,
   ChevronDown,
   ChevronRight,
   Circle,
   Clock,
+  Copy,
   Download,
   FileText,
   Layers,
@@ -15,6 +15,7 @@ import {
   Search,
   Share2,
   Sparkles,
+  Target,
   Trash2,
   X,
 } from 'lucide-react';
@@ -24,7 +25,9 @@ import type {
   SyllabusSubject,
   TargetGoal,
 } from '../types/study';
+import { addDaysISO, getLocalISODate } from '../utils/dateUtils';
 import {
+  buildAiSyllabusPrompt,
   calculateSyllabusMatrixMetrics,
   detectPlainSyllabusStats,
   formatTimeSavedBeforeDeadline,
@@ -33,14 +36,15 @@ import {
   toggleChapterMilestoneInTree,
   toggleTopicMilestoneInTree,
 } from '../utils/syllabusEngine';
-import { normalizeSubject } from '../utils/validation';
+import { normalizeSubject, validateTargetGoalInput } from '../utils/validation';
+import { ModalPortal } from './ModalPortal';
 
 interface SyllabusMatrixViewProps {
   subjects: SyllabusSubject[];
   profile: StudentProfile;
   targetGoal: TargetGoal | null;
   onChangeSubjects: (nextSubjects: SyllabusSubject[], toastMsg?: string) => void;
-  onOpenTargetTab: () => void;
+  onUpdateTargetGoal: (goal: TargetGoal | null) => void;
 }
 
 function makeId(prefix: string): string {
@@ -132,13 +136,31 @@ export function SyllabusMatrixView({
   profile,
   targetGoal,
   onChangeSubjects,
-  onOpenTargetTab,
+  onUpdateTargetGoal,
 }: SyllabusMatrixViewProps) {
   const [activeSubjectId, setActiveSubjectId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({});
   const [addingTopicForChapter, setAddingTopicForChapter] = useState<string | null>(null);
   const [inlineTopicDraft, setInlineTopicDraft] = useState('');
+  const [promptCopied, setPromptCopied] = useState(false);
+
+  // Target editor drafts (shared by Syllabus onboarding gate & Edit Target modal)
+  const [isTargetModalOpen, setIsTargetModalOpen] = useState(false);
+  const [targetTitleDraft, setTargetTitleDraft] = useState(
+    targetGoal?.targetTitle || profile.className || '',
+  );
+  const [targetDateDraft, setTargetDateDraft] = useState(
+    targetGoal?.targetDate || addDaysISO(getLocalISODate(), 14),
+  );
+  const [targetTimeDraft, setTargetTimeDraft] = useState(targetGoal?.targetTime || '09:00');
+  const [targetHoursDraft, setTargetHoursDraft] = useState(
+    targetGoal?.targetTotalHours ? String(targetGoal.targetTotalHours) : '20',
+  );
+  const [targetErrors, setTargetErrors] = useState<{
+    targetDate?: string;
+    targetTotalHours?: string;
+  }>({});
 
   // Live countdown ticker
   const [countdown, setCountdown] = useState<CountdownParts>(() =>
@@ -493,6 +515,15 @@ export function SyllabusMatrixView({
   };
 
   const handleSeedFromProfileSubjects = () => {
+    const res = validateTargetGoalInput(targetDateDraft, targetHoursDraft);
+    if (res.isValid && res.parsed && !targetGoal) {
+      onUpdateTargetGoal({
+        targetTitle: targetTitleDraft.trim() || profile.className || 'Exam Target',
+        targetDate: res.parsed.targetDate,
+        targetTime: targetTimeDraft || '09:00',
+        targetTotalHours: res.parsed.targetTotalHours,
+      });
+    }
     const seeded: SyllabusSubject[] = profile.subjects.map((subName) => ({
       id: makeId('subj'),
       name: subName,
@@ -510,9 +541,260 @@ export function SyllabusMatrixView({
     onChangeSubjects(seeded, `Initialized ${seeded.length} subjects`);
   };
 
+  const aiPromptText = useMemo(
+    () => buildAiSyllabusPrompt(profile.className, profile.subjects, targetTitleDraft),
+    [profile.className, profile.subjects, targetTitleDraft],
+  );
+
+  const handleCopyAiPrompt = async () => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(aiPromptText);
+      } else {
+        const helper = document.createElement('textarea');
+        helper.value = aiPromptText;
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        document.execCommand('copy');
+        document.body.removeChild(helper);
+      }
+      setPromptCopied(true);
+      window.setTimeout(() => setPromptCopied(false), 2600);
+    } catch {
+      setPromptCopied(false);
+    }
+  };
+
+  const handleOpenTargetEditor = () => {
+    setTargetTitleDraft(targetGoal?.targetTitle || profile.className || '');
+    setTargetDateDraft(targetGoal?.targetDate || addDaysISO(getLocalISODate(), 14));
+    setTargetTimeDraft(targetGoal?.targetTime || '09:00');
+    setTargetHoursDraft(targetGoal?.targetTotalHours ? String(targetGoal.targetTotalHours) : '20');
+    setTargetErrors({});
+    setIsTargetModalOpen(true);
+  };
+
+  const handleSaveTargetModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = validateTargetGoalInput(targetDateDraft, targetHoursDraft);
+    if (!res.isValid || !res.parsed) {
+      setTargetErrors(res.errors);
+      return;
+    }
+    onUpdateTargetGoal({
+      targetTitle: targetTitleDraft.trim() || profile.className || 'Exam Target',
+      targetDate: res.parsed.targetDate,
+      targetTime: targetTimeDraft || '09:00',
+      targetTotalHours: res.parsed.targetTotalHours,
+    });
+    setIsTargetModalOpen(false);
+    setTargetErrors({});
+  };
+
+  const handleOnboardingSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const goalRes = validateTargetGoalInput(targetDateDraft, targetHoursDraft);
+    if (!goalRes.isValid || !goalRes.parsed) {
+      setTargetErrors(goalRes.errors);
+      return;
+    }
+    try {
+      const imported = parsePlainSyllabusText(pasteText);
+      onUpdateTargetGoal({
+        targetTitle: targetTitleDraft.trim() || profile.className || 'Exam Target',
+        targetDate: goalRes.parsed.targetDate,
+        targetTime: targetTimeDraft || '09:00',
+        targetTotalHours: goalRes.parsed.targetTotalHours,
+      });
+      onChangeSubjects(
+        imported,
+        `Target set & ${imported.length} subject${imported.length === 1 ? '' : 's'} unlocked!`,
+      );
+      setPasteText('');
+      setPasteError(undefined);
+      setTargetErrors({});
+    } catch (err) {
+      setPasteError(err instanceof Error ? err.message : 'Unable to parse syllabus text.');
+    }
+  };
+
   const timeSavedText = countdown.deadlineMs
     ? formatTimeSavedBeforeDeadline(countdown.deadlineMs, Date.now())
     : 'Ahead of target schedule';
+
+  const isSyllabusOnboarded = metrics.totalChapters > 0;
+
+  if (!isSyllabusOnboarded) {
+    return (
+      <div className="view-stack" data-testid="syllabus-onboarding-gate">
+        <section className="card">
+          <div className="card-header" style={{ marginBottom: '0.8rem' }}>
+            <div>
+              <p className="card-eyebrow">Step-by-Step Syllabus Setup</p>
+              <h2 className="card-title">Set Main Target &amp; Add Syllabus</h2>
+            </div>
+            <span className="pill-tag pill-tag--lime mono">NEW</span>
+          </div>
+
+          <form className="form-stack" onSubmit={handleOnboardingSubmit} noValidate>
+            {/* Step 1: Exam Target */}
+            <div className="syllabus-gate-step">
+              <div className="syllabus-gate-head">
+                <span className="pill-tag mono">1</span>
+                <strong>Set Main Exam Target</strong>
+              </div>
+              <div className="syllabus-form-row">
+                <div className="field">
+                  <label htmlFor="gate-target-title" className="field-label">
+                    Exam / Target Name
+                  </label>
+                  <input
+                    id="gate-target-title"
+                    type="text"
+                    className="input"
+                    placeholder="e.g. Finals, JEE Main, CBSE Boards"
+                    value={targetTitleDraft}
+                    onChange={(e) => setTargetTitleDraft(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="gate-target-date" className="field-label">
+                    Target Date
+                  </label>
+                  <input
+                    id="gate-target-date"
+                    type="date"
+                    className={`input mono ${targetErrors.targetDate ? 'input--error' : ''}`}
+                    value={targetDateDraft}
+                    onChange={(e) => {
+                      setTargetDateDraft(e.target.value);
+                      setTargetErrors((p) => ({ ...p, targetDate: undefined }));
+                    }}
+                  />
+                  {targetErrors.targetDate && (
+                    <span className="field-error" role="alert">
+                      {targetErrors.targetDate}
+                    </span>
+                  )}
+                </div>
+                <div className="field">
+                  <label htmlFor="gate-target-time" className="field-label">
+                    Time
+                  </label>
+                  <input
+                    id="gate-target-time"
+                    type="time"
+                    className="input mono"
+                    value={targetTimeDraft}
+                    onChange={(e) => setTargetTimeDraft(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="gate-target-hours" className="field-label">
+                    Goal Hours
+                  </label>
+                  <input
+                    id="gate-target-hours"
+                    type="number"
+                    min="1"
+                    max="2000"
+                    step="0.5"
+                    className={`input mono ${targetErrors.targetTotalHours ? 'input--error' : ''}`}
+                    value={targetHoursDraft}
+                    onChange={(e) => {
+                      setTargetHoursDraft(e.target.value);
+                      setTargetErrors((p) => ({ ...p, targetTotalHours: undefined }));
+                    }}
+                  />
+                  {targetErrors.targetTotalHours && (
+                    <span className="field-error" role="alert">
+                      {targetErrors.targetTotalHours}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Step 2: 1-Click Copy AI Prompt + Paste Output */}
+            <div className="syllabus-gate-step">
+              <div className="syllabus-gate-head" style={{ justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <span className="pill-tag mono">2</span>
+                  <strong>Generate via Any AI &amp; Paste Here</strong>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-accent btn-sm"
+                  onClick={handleCopyAiPrompt}
+                >
+                  {promptCopied ? <Check size={13} /> : <Copy size={13} />}
+                  {promptCopied ? 'Copied Prompt!' : 'Copy AI Prompt'}
+                </button>
+              </div>
+
+              <div className="ai-prompt-box">
+                <p className="metric-sub" style={{ margin: '0 0 0.4rem', fontSize: '0.76rem' }}>
+                  1. Copy prompt → 2. Paste into ChatGPT, Gemini, or Claude with your class details → 3. Paste the reply below.
+                </p>
+                <pre className="ai-prompt-pre mono">{aiPromptText}</pre>
+              </div>
+
+              <div className="field">
+                <label htmlFor="gate-syllabus-textarea" className="field-label">
+                  Paste AI Syllabus Output
+                </label>
+                <textarea
+                  id="gate-syllabus-textarea"
+                  rows={6}
+                  className="input mono"
+                  style={{ fontSize: '0.8rem', lineHeight: 1.5 }}
+                  placeholder={`# Physics\n1. Electrostatics\n- Coulomb Law\n# Maths\n1. Quadratics`}
+                  value={pasteText}
+                  onChange={(e) => {
+                    setPasteText(e.target.value);
+                    setPasteError(undefined);
+                  }}
+                />
+              </div>
+
+              <div className="pill-tag mono" style={{ justifyContent: 'space-between' }}>
+                <span>
+                  Detected: {pastePreviewStats.subjectCount} subjects ·{' '}
+                  {pastePreviewStats.chapterCount} chapters ·{' '}
+                  {pastePreviewStats.subtopicCount} subtopics
+                </span>
+              </div>
+
+              {pasteError && (
+                <p className="field-error" role="alert">
+                  {pasteError}
+                </p>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
+              {profile.subjects.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleSeedFromProfileSubjects}
+                >
+                  <Layers size={13} />
+                  Quick-Start with My {profile.subjects.length} Subjects
+                </button>
+              )}
+              <button type="submit" className="btn btn-launch" style={{ marginLeft: 'auto' }}>
+                <Target size={15} />
+                Set Target &amp; Unlock Syllabus
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="view-stack" data-testid="syllabus-matrix-view">
@@ -531,17 +813,10 @@ export function SyllabusMatrixView({
             </p>
           </div>
 
-          {!countdown.hasTarget ? (
-            <button type="button" className="btn btn-accent btn-sm" onClick={onOpenTargetTab}>
-              <CalendarClock size={13} />
-              Set Target Date
-            </button>
-          ) : (
-            <button type="button" className="btn btn-sm" onClick={onOpenTargetTab}>
-              <CalendarClock size={13} />
-              Edit Target
-            </button>
-          )}
+          <button type="button" className="btn btn-sm" onClick={handleOpenTargetEditor}>
+            <CalendarClock size={13} />
+            {countdown.hasTarget ? 'Edit Target' : 'Set Target'}
+          </button>
         </div>
 
         {countdown.hasTarget && !countdown.concluded && (
@@ -562,7 +837,7 @@ export function SyllabusMatrixView({
 
         {countdown.hasTarget && countdown.concluded && (
           <div className="pill-tag pill-tag--amber mono" style={{ marginTop: '0.6rem' }}>
-            Target examination deadline concluded — update date in Target tab if needed.
+            Target deadline reached — click Edit Target above to update.
           </div>
         )}
       </section>
@@ -723,34 +998,7 @@ export function SyllabusMatrixView({
       </section>
 
       {/* 4. Subjects Accordion & Chapter Cards */}
-      {subjects.length === 0 ? (
-        <section className="card empty-state">
-          <BookOpen size={24} style={{ marginBottom: '0.4rem', color: 'var(--lime-text)' }} />
-          <p style={{ margin: 0, fontWeight: 700, fontSize: '0.96rem' }}>
-            Your syllabus tracker is ready
-          </p>
-          <p className="metric-sub" style={{ margin: '0.2rem 0 0.9rem', fontSize: '0.82rem' }}>
-            Add chapters, paste a syllabus outline, or load your {profile.subjects.length}{' '}
-            subjects.
-          </p>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-            {profile.subjects.length > 0 && (
-              <button type="button" className="btn btn-accent btn-sm" onClick={handleSeedFromProfileSubjects}>
-                <Layers size={13} />
-                Load My {profile.subjects.length} Subjects
-              </button>
-            )}
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleOpenAddChapter}>
-              <Plus size={13} />
-              Add First Chapter
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => setIsPasteModalOpen(true)}>
-              <FileText size={13} />
-              Paste Plain Text
-            </button>
-          </div>
-        </section>
-      ) : filteredSubjects.length === 0 ? (
+      {filteredSubjects.length === 0 ? (
         <section className="card empty-state">
           <p style={{ margin: 0, fontWeight: 700 }}>No matching chapters found</p>
           <p className="metric-sub" style={{ margin: '0.25rem 0 0.7rem', fontSize: '0.82rem' }}>
@@ -1038,14 +1286,147 @@ export function SyllabusMatrixView({
         </div>
       )}
 
+      {/* Modal 0: Set / Edit Main Target */}
+      {isTargetModalOpen && (
+        <ModalPortal>
+          <div
+            className="install-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-main-target-title"
+          >
+            <div className="install-modal" style={{ maxWidth: 480 }}>
+              <div className="card-header" style={{ marginBottom: '0.8rem' }}>
+                <div>
+                  <p className="card-eyebrow">Main Target Setup</p>
+                  <h2 id="edit-main-target-title" className="card-title">
+                    {targetGoal ? 'Edit Exam Target' : 'Set Exam Target'}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-icon btn-sm"
+                  onClick={() => setIsTargetModalOpen(false)}
+                  aria-label="Close target editor"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              <form className="form-stack" onSubmit={handleSaveTargetModal} noValidate>
+                <div className="field">
+                  <label htmlFor="modal-target-title" className="field-label">
+                    Exam / Milestone Name
+                  </label>
+                  <input
+                    id="modal-target-title"
+                    type="text"
+                    className="input"
+                    placeholder="e.g. Finals, JEE Main, CBSE Boards"
+                    value={targetTitleDraft}
+                    onChange={(e) => setTargetTitleDraft(e.target.value)}
+                  />
+                </div>
+                <div className="syllabus-form-row">
+                  <div className="field">
+                    <label htmlFor="modal-target-date" className="field-label">
+                      Target Date
+                    </label>
+                    <input
+                      id="modal-target-date"
+                      type="date"
+                      className={`input mono ${targetErrors.targetDate ? 'input--error' : ''}`}
+                      value={targetDateDraft}
+                      onChange={(e) => {
+                        setTargetDateDraft(e.target.value);
+                        setTargetErrors((p) => ({ ...p, targetDate: undefined }));
+                      }}
+                    />
+                    {targetErrors.targetDate && (
+                      <span className="field-error" role="alert">
+                        {targetErrors.targetDate}
+                      </span>
+                    )}
+                  </div>
+                  <div className="field">
+                    <label htmlFor="modal-target-time" className="field-label">
+                      Time
+                    </label>
+                    <input
+                      id="modal-target-time"
+                      type="time"
+                      className="input mono"
+                      value={targetTimeDraft}
+                      onChange={(e) => setTargetTimeDraft(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="modal-target-hours" className="field-label">
+                      Goal Hours
+                    </label>
+                    <input
+                      id="modal-target-hours"
+                      type="number"
+                      min="1"
+                      max="2000"
+                      step="0.5"
+                      className={`input mono ${targetErrors.targetTotalHours ? 'input--error' : ''}`}
+                      value={targetHoursDraft}
+                      onChange={(e) => {
+                        setTargetHoursDraft(e.target.value);
+                        setTargetErrors((p) => ({ ...p, targetTotalHours: undefined }));
+                      }}
+                    />
+                    {targetErrors.targetTotalHours && (
+                      <span className="field-error" role="alert">
+                        {targetErrors.targetTotalHours}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  {targetGoal && (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => {
+                        onUpdateTargetGoal(null);
+                        setIsTargetModalOpen(false);
+                      }}
+                    >
+                      <Trash2 size={13} />
+                      Clear Target
+                    </button>
+                  )}
+                  <div style={{ display: 'flex', gap: '0.45rem', marginLeft: 'auto' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setIsTargetModalOpen(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button type="submit" className="btn btn-primary btn-sm">
+                      Save Target
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </ModalPortal>
+      )}
+
       {/* Modal 1: Add Chapter */}
       {isAddChapterOpen && (
-        <div
-          className="install-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="add-chapter-title"
-        >
+        <ModalPortal>
+          <div
+            className="install-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-chapter-title"
+          >
           <div className="install-modal">
             <div className="card-header" style={{ marginBottom: '0.8rem' }}>
               <div>
@@ -1155,33 +1536,51 @@ export function SyllabusMatrixView({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
-      {/* Modal 2: Paste Plain-Text Syllabus Importer */}
+      {/* Modal 2: Paste Plain-Text Syllabus Importer (with AI Prompt Copy) */}
       {isPasteModalOpen && (
-        <div
-          className="install-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="paste-syllabus-title"
-        >
-          <div className="install-modal" style={{ maxWidth: 520 }}>
-            <div className="card-header" style={{ marginBottom: '0.8rem' }}>
-              <div>
-                <p className="card-eyebrow">Quick Importer</p>
-                <h2 id="paste-syllabus-title" className="card-title">
-                  Paste Plain-Text Syllabus
-                </h2>
+        <ModalPortal>
+          <div
+            className="install-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="paste-syllabus-title"
+          >
+            <div className="install-modal" style={{ maxWidth: 520 }}>
+              <div className="card-header" style={{ marginBottom: '0.8rem' }}>
+                <div>
+                  <p className="card-eyebrow">Quick Importer</p>
+                  <h2 id="paste-syllabus-title" className="card-title">
+                    Paste Plain-Text Syllabus
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-icon btn-sm"
+                  onClick={() => setIsPasteModalOpen(false)}
+                  aria-label="Close importer"
+                >
+                  <X size={14} />
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn-icon btn-sm"
-                onClick={() => setIsPasteModalOpen(false)}
-                aria-label="Close importer"
-              >
-                <X size={14} />
-              </button>
-            </div>
+
+              <div className="ai-prompt-box" style={{ marginBottom: '0.75rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                    Need structured text? Copy prompt into any AI &amp; paste output below.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    onClick={handleCopyAiPrompt}
+                  >
+                    {promptCopied ? <Check size={12} /> : <Copy size={12} />}
+                    {promptCopied ? 'Copied!' : 'Copy AI Prompt'}
+                  </button>
+                </div>
+              </div>
 
             <form className="form-stack" onSubmit={handleImportPlainSyllabus}>
               <div className="field">
@@ -1248,16 +1647,18 @@ export function SyllabusMatrixView({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Modal 3: Offline Share Progress Card */}
       {isShareOpen && (
-        <div
-          className="install-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="share-card-title"
-        >
+        <ModalPortal>
+          <div
+            className="install-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="share-card-title"
+          >
           <div className="install-modal" style={{ maxWidth: 460 }}>
             <div className="card-header" style={{ marginBottom: '0.8rem' }}>
               <div>
@@ -1306,16 +1707,18 @@ export function SyllabusMatrixView({
             ) : null}
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Modal 4: Silent Early Completion Celebration (ZERO SOUND!) */}
       {isVictoryOpen && (
-        <div
-          className="install-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="victory-modal-heading"
-        >
+        <ModalPortal>
+          <div
+            className="install-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="victory-modal-heading"
+          >
           <div className="install-modal victory-modal-card">
             <canvas
               ref={confettiCanvasRef}
@@ -1367,6 +1770,7 @@ export function SyllabusMatrixView({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

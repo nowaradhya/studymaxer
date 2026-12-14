@@ -15,6 +15,7 @@ import {
   getDeterministicCartoonAvatar,
   getRandomCartoonAvatar,
 } from '../utils/cartoonAvatars';
+import { ModalPortal } from './ModalPortal';
 
 interface AvatarCropModalProps {
   isOpen: boolean;
@@ -255,12 +256,13 @@ export function AvatarCropModal({
   const initials = (studentName || 'S').trim().slice(0, 1).toUpperCase();
 
   return (
-    <div
-      className="install-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="dp-editor-title"
-    >
+    <ModalPortal>
+      <div
+        className="install-modal-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dp-editor-title"
+      >
       <div className="install-modal dp-modal">
         <div className="card-header" style={{ marginBottom: '0.85rem' }}>
           <div>
@@ -478,5 +480,6 @@ export function AvatarCropModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

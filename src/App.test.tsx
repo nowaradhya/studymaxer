@@ -130,6 +130,47 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(window.localStorage.getItem(MAIN_STORAGE_KEY)).toBeTruthy();
   });
 
+  it('prompts Target & Syllabus setup after /app onboarding, shows NEW badge on Syllabus until unlocked, and removes Target & Pace from Target view', () => {
+    window.history.replaceState({}, '', '/app');
+    render(<App />);
+    signInWithNameAndClass('Riya', 'Class 10');
+
+    // Post-onboarding popup guide opens in portal
+    const guideDialog = screen.getByRole('dialog', { name: /Set Target & Add Syllabus/i });
+    expect(guideDialog).toBeInTheDocument();
+    fireEvent.click(within(guideDialog).getByRole('button', { name: /^Later$/i }));
+
+    // Syllabus tab shows NEW badge until onboarded
+    const syllabusTab = screen.getAllByRole('tab', { name: /Syllabus/i })[0];
+    expect(within(syllabusTab).getByText('NEW')).toBeInTheDocument();
+
+    // Target tab has ONLY Target Subjects & Status (no Target & Pace)
+    openView(/Target/i);
+    expect(screen.getByText(/Target Subjects & Status/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Target & Pace/i)).not.toBeInTheDocument();
+
+    // Opening Syllabus before onboarding shows setup gate + Copy AI Prompt (no empty window)
+    openView(/Syllabus/i);
+    const gate = screen.getByTestId('syllabus-onboarding-gate');
+    expect(gate).toBeInTheDocument();
+    expect(within(gate).getByRole('button', { name: /Copy AI Prompt/i })).toBeInTheDocument();
+
+    fireEvent.change(within(gate).getByLabelText(/Exam \/ Target Name/i), {
+      target: { value: 'Board Finals' },
+    });
+    fireEvent.change(within(gate).getByLabelText(/Paste AI Syllabus Output/i), {
+      target: { value: '# Maths\n1. Quadratics\n- Roots\n' },
+    });
+    fireEvent.click(
+      within(gate).getByRole('button', { name: /Set Target & Unlock Syllabus/i }),
+    );
+
+    // Syllabus Matrix unlocks immediately and clears NEW badge
+    expect(screen.getByTestId('syllabus-matrix-view')).toBeInTheDocument();
+    expect(within(syllabusTab).queryByText('NEW')).not.toBeInTheDocument();
+    expect(screen.getByTestId('matrix-master-pct')).toHaveTextContent('0%');
+  });
+
   it('starts /sample with Name & Class login and displays Overview metrics, 3D tracker, and smart alerts', () => {
     window.history.replaceState({}, '', '/sample');
     render(<App />);

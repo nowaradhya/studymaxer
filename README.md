@@ -20,8 +20,11 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
 ### App Shell — Overview Dashboard (Dark Mode)
 ![Study Maxer Overview Dashboard](./docs/overview-desktop.png)
 
-### Target & Subject Status View (Dark Mode)
+### Target & Subject Status View
 ![Study Maxer Target View](./docs/target-desktop.png)
+
+### Syllabus Setup Gate & 1-Click AI Prompt Helper (`NEW` Until Unlocked)
+![Study Maxer Syllabus Setup Gate](./docs/syllabus-setup-gate.png)
 
 ### Syllabus Mastery Engine — Countdown, Overall / Theory / Practice % (Dark Mode)
 ![Study Maxer Syllabus Dark Mode](./docs/syllabus-desktop.png)
@@ -70,11 +73,13 @@ Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
   - **Low-confidence spotlight**, **target-date burn rate pacing**, and **high-priority syllabus revision alerts**.
 
 ### Advanced Features
-- **Target & Subject Status View**: Set an exam/milestone target (`Title`, `Target Date`, `Target Time`, `Total Hours Goal`), view required daily study pace (`on_track`, `due_today`, `past_due`, `completed`), and manage target subjects/topics (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`) with confidence-weighted **High-Priority Revision** callouts.
-- **Syllabus Mastery Engine (Theory & Practice Percentages)**:
-  - **Live Target Countdown**: Real-time `Days : Hours : Mins : Secs` timer synced directly with your Target deadline.
+- **Target Subjects & Status View**: Add subjects or target milestones (`Not Started`, `In Progress`, `Needs Revision`, `Mastered`) with confidence-weighted readiness % and automatic **High-Priority Revision** callouts.
+- **Syllabus Setup Gate & 1-Click AI Prompt Helper**:
+  - After initial Name & Class onboarding, a quick guide explains how to set your main Exam Target and import your syllabus—leaving a **`NEW`** notification pill on the **Syllabus** tab until configured (preventing empty screens).
+  - Copy the pre-formatted **AI Syllabus Prompt** (customized with your class/subjects) into ChatGPT, Gemini, or Claude, and paste the output directly to set your Main Target + unlock your syllabus in one click.
+- **Syllabus Mastery Engine (Main Target, Countdown & Theory/Practice %)**:
+  - **Main Exam Target & Countdown**: Configure Exam Name, Target Date, Target Time, and Study Hours Goal directly inside Syllabus with a live `Days : Hours : Mins : Secs` countdown.
   - **3-Card Percentage Matrix**: Track **Overall Mastery %**, **Theory & Concepts %**, and **Question Practice %** across subjects, chapters, and nested subtopics.
-  - **Plain-Text Syllabus Importer**: Paste multi-subject outlines (`# Subject`, `1. Chapter`, `- Subtopic`) to populate your syllabus in one step.
   - **Offline Share Card (PNG) & Silent Celebration**: Export a high-resolution PNG syllabus snapshot card (rendered locally on HTML5 Canvas with your DP and subject percentages) and view a silent confetti celebration modal with time saved when reaching 100% mastery.
 - **Offline Display Picture (DP) Studio & Cartoon Avatars**: Automatically assigns an offline geometric cartoon avatar (`Astro Cat`, `Cyber Owl`, `Pixel Fox`, `Ninja Panda`, `Turbo Bunny`, `Spark Bot`) when no photo is set, supports 1-click random cartoon shuffling, or lets users upload any photo during onboarding or in-app to drag-to-crop, zoom (`1.0×–3.0×`), rotate (`±90°` + fine tilt), and store locally in `localStorage`.
 - **Study Streak Engine**: Compute **Current Streak** and **Best Streak** dynamically from persisted daily study logs.

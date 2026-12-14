@@ -7,6 +7,7 @@ import {
   STREAM_OPTIONS,
 } from '../utils/subjectCatalog';
 import { normalizeSubject } from '../utils/validation';
+import { ModalPortal } from './ModalPortal';
 
 interface SubjectPickerModalProps {
   isOpen: boolean;
@@ -99,13 +100,14 @@ export function SubjectPickerModal({
         );
 
   return (
-    <div
-      className="install-modal-backdrop animate-fade"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="subject-picker-title"
-    >
-      <div className="install-modal subject-modal animate-pop">
+    <ModalPortal>
+      <div
+        className="install-modal-backdrop animate-fade"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="subject-picker-title"
+      >
+        <div className="install-modal subject-modal animate-pop">
         <div className="card-header">
           <div>
             <p className="card-eyebrow">
@@ -260,5 +262,6 @@ export function SubjectPickerModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }
