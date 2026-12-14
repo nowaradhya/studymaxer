@@ -206,57 +206,6 @@ export function App() {
     };
   }, [todayISO]);
 
-  // Global desktop Spacebar shortcut for Study Room & Fullscreen Focus Mode
-  useEffect(() => {
-    const isSignedIn = route !== 'landing' && plannerState.profile !== null;
-    const anyModalOpen =
-      isFinishModalOpen ||
-      isSubjectModalOpen ||
-      isDpModalOpen ||
-      isProfileModalOpen ||
-      isSyllabusGuideOpen ||
-      isTotalResetModalOpen ||
-      showManualHint;
-
-    const studyActive =
-      activeView === 'study' || (studyRoom.hasSession && studyRoom.displayMode === 'fullscreen');
-
-    if (!isSignedIn || !studyActive || anyModalOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' && event.key !== ' ') return;
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      setLastSavedStudyBanner(null);
-      studyRoom.toggle(studyRoom.displayMode === 'fullscreen');
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [
-    route,
-    plannerState.profile,
-    activeView,
-    studyRoom,
-    isFinishModalOpen,
-    isSubjectModalOpen,
-    isDpModalOpen,
-    isProfileModalOpen,
-    isSyllabusGuideOpen,
-    isTotalResetModalOpen,
-    showManualHint,
-  ]);
-
   const showToast = useCallback((message: string, undoLog?: StudyLog) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
@@ -340,12 +289,72 @@ export function App() {
     clockText: studyRoomClock,
     onTogglePause: () => studyRoom.toggle(true),
     onStopAndRedirect: handleStopAndRedirectToStudy,
+    onAutoFloatDisplay: () => {
+      if (studyRoom.status === 'running') {
+        studyRoom.setDisplayMode('floating');
+      }
+    },
   });
 
   const handleFloatTimer = useCallback(() => {
     studyRoom.setDisplayMode('floating');
     void externalPip.openExternalFloating();
   }, [studyRoom, externalPip]);
+
+  // Global desktop Spacebar shortcut for Study Room & Fullscreen Focus Mode
+  useEffect(() => {
+    const isSignedIn = route !== 'landing' && plannerState.profile !== null;
+    const anyModalOpen =
+      isFinishModalOpen ||
+      isSubjectModalOpen ||
+      isDpModalOpen ||
+      isProfileModalOpen ||
+      isSyllabusGuideOpen ||
+      isTotalResetModalOpen ||
+      showManualHint;
+
+    const studyActive =
+      activeView === 'study' || (studyRoom.hasSession && studyRoom.displayMode === 'fullscreen');
+
+    if (!isSignedIn || !studyActive || anyModalOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' && event.key !== ' ') return;
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setLastSavedStudyBanner(null);
+      if (studyRoom.status !== 'running') {
+        externalPip.armAutoPip();
+      }
+      studyRoom.toggle(studyRoom.displayMode === 'fullscreen');
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    route,
+    plannerState.profile,
+    activeView,
+    studyRoom,
+    externalPip,
+    isFinishModalOpen,
+    isSubjectModalOpen,
+    isDpModalOpen,
+    isProfileModalOpen,
+    isSyllabusGuideOpen,
+    isTotalResetModalOpen,
+    showManualHint,
+  ]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -1417,12 +1426,14 @@ export function App() {
               onDismissSavedSummary={() => setLastSavedStudyBanner(null)}
               onSelectSubject={studyRoom.setSelectedSubject}
               onStart={() => {
-                externalPip.closeExternalFloating();
+                externalPip.exitActivePipWindowOnly();
+                externalPip.armAutoPip();
                 studyRoom.start(false);
               }}
               onPause={studyRoom.pause}
               onEnterFullscreen={() => {
-                externalPip.closeExternalFloating();
+                externalPip.exitActivePipWindowOnly();
+                externalPip.armAutoPip();
                 studyRoom.setDisplayMode('fullscreen');
               }}
               onFloatTimer={handleFloatTimer}
@@ -1657,7 +1668,7 @@ export function App() {
           onTogglePause={() => studyRoom.toggle(true)}
           onFloatTimer={handleFloatTimer}
           onBackToApp={() => {
-            externalPip.closeExternalFloating();
+            externalPip.exitActivePipWindowOnly();
             studyRoom.setDisplayMode('background');
           }}
           onStopAndLog={handleStopAndRedirectToStudy}

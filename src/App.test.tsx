@@ -50,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds v3.2.3 + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.3');
+    // Footer holds v3.2.4 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.2.4');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -466,11 +466,26 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(screen.queryByTestId('study-fullscreen-overlay')).not.toBeInTheDocument();
     expect(screen.getByTestId('study-room-clock')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Full Screen/i }));
-    const activeFsOverlay = screen.getByTestId('study-fullscreen-overlay');
+    expect(screen.getByTestId('study-fullscreen-overlay')).toBeInTheDocument();
 
-    // Second Spacebar inside Fullscreen pauses timer cleanly
+    // Leaving app while timer is running automatically switches to Floating Mode
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    fireEvent(document, new Event('visibilitychange'));
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    expect(screen.queryByTestId('study-fullscreen-overlay')).not.toBeInTheDocument();
+    expect(screen.getByTestId('floating-study-timer')).toBeInTheDocument();
+
+    // Clicking floating clock reveals Pause and Stop, and toggle works cleanly from floating
+    fireEvent.click(screen.getByTestId('floating-timer-clock'));
+    fireEvent.click(screen.getByTestId('floating-pause-btn'));
+    expect(screen.getByTestId('floating-pause-btn')).toHaveTextContent(/Resume/i);
+    fireEvent.click(screen.getByTestId('floating-pause-btn'));
+
+    // Re-enter Fullscreen and test second Spacebar pause + Float Timer toggle
+    fireEvent.click(screen.getByRole('button', { name: /Full Screen/i }));
+    const resumedFsOverlay = screen.getByTestId('study-fullscreen-overlay');
     fireEvent.keyDown(window, { code: 'Space', key: ' ' });
-    expect(within(activeFsOverlay).getByTestId('study-fs-status')).toHaveTextContent(/Paused/i);
+    expect(within(resumedFsOverlay).getByTestId('study-fs-status')).toHaveTextContent(/Paused/i);
 
     // Float Timer minimizes Fullscreen and shows ultra-minimal pure-time Floating Timer (MM:SS only under 1h)
     fireEvent.click(screen.getByTestId('study-fs-float-btn'));
