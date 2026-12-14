@@ -336,4 +336,21 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     expect(screen.getByLabelText(/^Subject$/i, { selector: 'select' })).toHaveValue('Science');
     expect(within(screen.getByTestId('history-list')).getAllByRole('article')).toHaveLength(1);
   });
+
+  it('auto-opens /app whenever a signed-in user visits the root URL /', () => {
+    window.history.replaceState({}, '', '/app');
+    const firstVisit = render(<App />);
+    signInWithNameAndClass('Riya', 'Class 10');
+
+    const guideDialog = screen.getByRole('dialog', { name: /Set Target & Add Syllabus/i });
+    fireEvent.click(within(guideDialog).getByRole('button', { name: /^Later$/i }));
+    firstVisit.unmount();
+
+    // User opens root URL `/` in a fresh visit -> auto-redirects to `/app` without showing Landing
+    window.history.replaceState({}, '', '/');
+    render(<App />);
+    expect(window.location.pathname).toBe('/app');
+    expect(screen.queryByRole('heading', { name: /Study\s*Sharper\./i })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Riya/i).length).toBeGreaterThan(0);
+  });
 });

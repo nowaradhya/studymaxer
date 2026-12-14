@@ -61,6 +61,7 @@ import {
   createSampleSyllabusSubjects,
   createSampleTargetGoal,
   DEFAULT_WEEKLY_GOAL_HOURS,
+  hasPersistedMainProfile,
   loadPlannerState,
   savePlannerState,
 } from './utils/storage';
@@ -95,6 +96,15 @@ function getRouteFromLocation(): AppRoute {
   return 'landing';
 }
 
+function getInitialRoute(): AppRoute {
+  const fromPath = getRouteFromLocation();
+  if (fromPath === 'landing' && hasPersistedMainProfile()) {
+    window.history.replaceState({}, '', '/app');
+    return 'app';
+  }
+  return fromPath;
+}
+
 function routeToMode(route: AppRoute): AppMode {
   return route === 'sample' || route === 'demo' ? 'sample' : 'main';
 }
@@ -122,10 +132,10 @@ const EMPTY_FILTERS: StudyFilters = {
 
 export function App() {
   const [todayISO] = useState<string>(() => getLocalISODate());
-  const [route, setRoute] = useState<AppRoute>(() => getRouteFromLocation());
+  const [route, setRoute] = useState<AppRoute>(() => getInitialRoute());
   const mode = routeToMode(route);
   const [plannerState, setPlannerState] = useState<PersistedState>(() =>
-    loadPlannerState(routeToMode(getRouteFromLocation()), getLocalISODate()),
+    loadPlannerState(routeToMode(route), getLocalISODate()),
   );
   const activeView: AppView = plannerState.uiState?.activeView ?? 'overview';
   const filters: StudyFilters = plannerState.uiState?.historyFilters ?? EMPTY_FILTERS;

@@ -599,3 +599,19 @@ export function savePlannerState(mode: AppMode, state: PersistedState): void {
     // Ignore storage quota or private-mode restrictions gracefully
   }
 }
+
+/**
+ * Checks read-only whether a signed-in main profile already exists in localStorage.
+ * Used at root URL (`/`) to launch returning students directly into `/app`.
+ */
+export function hasPersistedMainProfile(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem(MAIN_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    return normalizePersistedProfile(parsed.profile) !== null;
+  } catch {
+    return false;
+  }
+}
