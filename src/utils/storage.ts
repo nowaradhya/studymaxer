@@ -15,11 +15,17 @@ import type {
   TargetGoal,
 } from '../types/study';
 import { addDaysISO, getLocalISODate, isValidISODate } from './dateUtils';
-import { PRESET_SUBJECTS, normalizeSubject, SYLLABUS_STATUSES } from './validation';
+import {
+  DEFAULT_DAILY_GOAL_HOURS,
+  PRESET_SUBJECTS,
+  normalizeSubject,
+  SYLLABUS_STATUSES,
+} from './validation';
 
 export const MAIN_STORAGE_KEY = 'studymaxer_main_state_v1';
 export const SAMPLE_STORAGE_KEY = 'studymaxer_sample_state_v1';
 export const DEFAULT_WEEKLY_GOAL_HOURS = 10;
+export { DEFAULT_DAILY_GOAL_HOURS };
 
 export function getStorageKey(mode: AppMode): string {
   return mode === 'sample' ? SAMPLE_STORAGE_KEY : MAIN_STORAGE_KEY;
@@ -479,12 +485,21 @@ function normalizePersistedProfile(item: unknown): StudentProfile | null {
       ? candidate.avatarDataUrl
       : undefined;
 
+  const dailyGoalHours =
+    typeof candidate.dailyGoalHours === 'number' &&
+    Number.isFinite(candidate.dailyGoalHours) &&
+    candidate.dailyGoalHours > 0 &&
+    candidate.dailyGoalHours <= 24
+      ? Math.round(candidate.dailyGoalHours * 100) / 100
+      : DEFAULT_DAILY_GOAL_HOURS;
+
   return {
     name: normalizeSubject(candidate.name),
     className: normalizeSubject(candidate.className),
     stream: typeof candidate.stream === 'string' ? (candidate.stream as StreamOption) : undefined,
     subjects: subjects.length > 0 ? subjects : [...PRESET_SUBJECTS],
     avatarDataUrl,
+    dailyGoalHours,
   };
 }
 

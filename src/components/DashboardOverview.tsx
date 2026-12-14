@@ -32,10 +32,12 @@ interface DashboardOverviewProps {
   streaks: StreakMetrics;
   syllabusReadinessPercent: number;
   syllabusTotalTopics: number;
+  dailyGoalHours?: number;
   onUpdateGoal: (newGoalHours: number) => void;
   onUpdateTargetGoal: (goal: TargetGoal | null) => void;
   onQuickLogSubject: (subject: string) => void;
   onOpenSyllabus?: () => void;
+  onOpenProfileSettings?: () => void;
 }
 
 export function DashboardOverview({
@@ -46,10 +48,12 @@ export function DashboardOverview({
   streaks,
   syllabusReadinessPercent,
   syllabusTotalTopics,
+  dailyGoalHours,
   onUpdateGoal,
   onUpdateTargetGoal,
   onQuickLogSubject,
   onOpenSyllabus,
+  onOpenProfileSettings,
 }: DashboardOverviewProps) {
   const [isEditingGoal, setIsEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState(String(weeklyProgress.goalHours));
@@ -165,11 +169,33 @@ export function DashboardOverview({
                 style={{ width: `${weeklyProgress.clampedPercent}%` }}
               />
             </div>
-            <p className="metric-sub" style={{ margin: '0.4rem 0 0', fontSize: '0.76rem' }}>
-              {isGoalMet
-                ? 'Goal hit for the 7-day window'
-                : `${formatHoursLabel(weeklyProgress.remainingHours)} left`}
-            </p>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+                flexWrap: 'wrap',
+                marginTop: '0.4rem',
+              }}
+            >
+              <p className="metric-sub" style={{ margin: 0, fontSize: '0.76rem' }}>
+                {isGoalMet
+                  ? 'Goal hit for the 7-day window'
+                  : `${formatHoursLabel(weeklyProgress.remainingHours)} left`}
+              </p>
+              {dailyGoalHours !== undefined && (
+                <button
+                  type="button"
+                  className="pill-tag mono"
+                  style={{ cursor: onOpenProfileSettings ? 'pointer' : 'default' }}
+                  onClick={onOpenProfileSettings}
+                  title="Edit daily study goal in Profile"
+                >
+                  Daily: {dailyGoalHours}h/d
+                </button>
+              )}
+            </div>
           </div>
 
           {isEditingGoal && (

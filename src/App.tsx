@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LogOut,
   Moon,
+  Pencil,
   PlusCircle,
   RotateCcw,
   Sparkles,
@@ -25,6 +26,7 @@ import { DashboardOverview } from './components/DashboardOverview';
 import { LandingPage } from './components/LandingPage';
 import { ModalPortal } from './components/ModalPortal';
 import { ProfileOnboarding } from './components/ProfileOnboarding';
+import { ProfileSettingsModal } from './components/ProfileSettingsModal';
 import { StudyEntryForm } from './components/StudyEntryForm';
 import { StudyHistory } from './components/StudyHistory';
 import { SubjectChart } from './components/SubjectChart';
@@ -61,6 +63,7 @@ import {
   createSampleSyllabusItems,
   createSampleSyllabusSubjects,
   createSampleTargetGoal,
+  DEFAULT_DAILY_GOAL_HOURS,
   DEFAULT_WEEKLY_GOAL_HOURS,
   hasPersistedMainProfile,
   loadPlannerState,
@@ -69,6 +72,7 @@ import {
   savePlannerState,
 } from './utils/storage';
 import { calculateSyllabusMatrixMetrics } from './utils/syllabusEngine';
+import { deriveWeeklyGoalFromDaily } from './utils/validation';
 import {
   computeBurnRate,
   computeStudyStreaks,
@@ -145,6 +149,7 @@ export function App() {
   const [prefillSubject, setPrefillSubject] = useState<string | null>(null);
   const [isSubjectModalOpen, setIsSubjectModalOpen] = useState(false);
   const [isDpModalOpen, setIsDpModalOpen] = useState(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isSyllabusGuideOpen, setIsSyllabusGuideOpen] = useState(false);
   const [isTotalResetModalOpen, setIsTotalResetModalOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -254,14 +259,21 @@ export function App() {
   );
 
   const handleLogin = useCallback(
-    (profile: StudentProfile) => {
+    (profile: StudentProfile, options?: { syncWeeklyFromDaily?: boolean }) => {
       const hasExistingChapters = plannerState.syllabusSubjects.some(
         (s) => s.chapters.length > 0,
       );
+      const nextDaily = profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS;
       setPlannerState((prev) => ({
         ...prev,
         hasInitialized: true,
-        profile,
+        profile: {
+          ...profile,
+          dailyGoalHours: nextDaily,
+        },
+        weeklyGoalHours: options?.syncWeeklyFromDaily
+          ? deriveWeeklyGoalFromDaily(nextDaily)
+          : prev.weeklyGoalHours,
         syllabusSubjects:
           prev.syllabusSubjects.length > 0
             ? prev.syllabusSubjects
@@ -277,6 +289,35 @@ export function App() {
       showToast(`Welcome, ${profile.name}`);
     },
     [plannerState.syllabusSubjects, showToast],
+  );
+
+  const handleSaveProfileSettings = useCallback(
+    (
+      updated: { name: string; className: string; dailyGoalHours: number },
+      syncWeeklyGoal: boolean,
+    ) => {
+      const nextWeekly = deriveWeeklyGoalFromDaily(updated.dailyGoalHours);
+      setPlannerState((prev) =>
+        prev.profile
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                name: updated.name,
+                className: updated.className,
+                dailyGoalHours: updated.dailyGoalHours,
+              },
+              weeklyGoalHours: syncWeeklyGoal ? nextWeekly : prev.weeklyGoalHours,
+            }
+          : prev,
+      );
+      showToast(
+        syncWeeklyGoal
+          ? `Profile updated · ${updated.dailyGoalHours}h/day (${nextWeekly}h/week)`
+          : `Profile updated · ${updated.dailyGoalHours}h/day`,
+      );
+    },
+    [showToast],
   );
 
   const handleLogout = useCallback(() => {
@@ -885,10 +926,30 @@ export function App() {
               </span>
             </button>
 
-            <div className="sidebar-profile-meta">
+            <button
+              type="button"
+              className="sidebar-profile-meta"
+              style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', color: 'inherit', cursor: 'pointer' }}
+              onClick={() => setIsProfileModalOpen(true)}
+              aria-label="Edit profile and daily goal"
+              title="Edit profile & daily study goal"
+            >
               <strong className="sidebar-profile-name">{plannerState.profile.name}</strong>
-              <span className="sidebar-profile-class mono">{plannerState.profile.className}</span>
-            </div>
+              <span className="sidebar-profile-class mono">
+                {plannerState.profile.className} ·{' '}
+                {plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS}h/d
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="sidebar-icon-btn"
+              onClick={() => setIsProfileModalOpen(true)}
+              title="Edit profile & daily goal"
+              aria-label="Open profile settings"
+            >
+              <Pencil size={12} />
+            </button>
 
             <button
               type="button"
@@ -1040,16 +1101,30 @@ export function App() {
                 <Camera size={9} />
               </span>
             </button>
-            <div style={{ minWidth: 0 }}>
+            <button
+              type="button"
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                textAlign: 'left',
+                color: 'inherit',
+                minWidth: 0,
+                cursor: 'pointer',
+              }}
+              onClick={() => setIsProfileModalOpen(true)}
+              aria-label="Edit profile and daily goal"
+            >
               <span className="brand-title" style={{ display: 'block', fontSize: '0.98rem' }}>
                 Study Maxer
               </span>
               <div className="brand-sub" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 <span>
-                  {plannerState.profile.name} · {plannerState.profile.className}
+                  {plannerState.profile.name} ·{' '}
+                  {plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS}h/d
                 </span>
               </div>
-            </div>
+            </button>
           </div>
 
           <div className="topbar-actions" style={{ flexWrap: 'nowrap' }}>
@@ -1170,10 +1245,14 @@ export function App() {
               syllabusTotalTopics={
                 syllabusMatrixMetrics.totalChapters || syllabusSummary.totalTopics
               }
+              dailyGoalHours={
+                plannerState.profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS
+              }
               onUpdateGoal={handleUpdateGoal}
               onUpdateTargetGoal={handleUpdateTargetGoal}
               onQuickLogSubject={handleQuickLogSubject}
               onOpenSyllabus={() => handleSelectView('syllabus')}
+              onOpenProfileSettings={() => setIsProfileModalOpen(true)}
             />
             <div className="overview-visuals-grid">
               <Weekly3DTracker logs={plannerState.logs} todayISO={todayISO} />
@@ -1376,6 +1455,16 @@ export function App() {
         studentName={plannerState.profile.name}
         onClose={() => setIsDpModalOpen(false)}
         onSaveAvatar={handleSaveAvatar}
+      />
+
+      <ProfileSettingsModal
+        isOpen={isProfileModalOpen}
+        profile={plannerState.profile}
+        weeklyGoalHours={plannerState.weeklyGoalHours}
+        onClose={() => setIsProfileModalOpen(false)}
+        onSaveProfile={handleSaveProfileSettings}
+        onOpenDpEditor={() => setIsDpModalOpen(true)}
+        onOpenSubjectPicker={() => setIsSubjectModalOpen(true)}
       />
 
       <TotalResetModal

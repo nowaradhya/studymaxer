@@ -44,9 +44,8 @@ export function initSilentUpdater(): void {
     immediate: true,
     onNeedRefresh() {
       pendingUpdate = true;
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        applyPendingSilently();
-      }
+      // Activate waiting SW immediately without forcing a visible mid-session page reload (zero flicker)
+      applyPendingSilently();
     },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;

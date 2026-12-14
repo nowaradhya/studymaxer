@@ -93,6 +93,34 @@ export function validateStudyEntryInput(draft: StudyEntryDraft): {
   };
 }
 
+export const DEFAULT_DAILY_GOAL_HOURS = 3;
+
+export function deriveWeeklyGoalFromDaily(dailyHours: number): number {
+  return Math.round(dailyHours * 7 * 100) / 100;
+}
+
+export function validateDailyGoalInput(raw: string): {
+  isValid: boolean;
+  error?: string;
+  value?: number;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { isValid: false, error: 'Daily study goal cannot be empty.' };
+  }
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num <= 0) {
+    return { isValid: false, error: 'Daily goal must be greater than 0 hours.' };
+  }
+  if (num > 24) {
+    return { isValid: false, error: 'Daily study goal cannot exceed 24 hours.' };
+  }
+  return {
+    isValid: true,
+    value: Math.round(num * 100) / 100,
+  };
+}
+
 export function validateWeeklyGoalInput(raw: string): {
   isValid: boolean;
   error?: string;

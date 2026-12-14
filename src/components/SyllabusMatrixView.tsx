@@ -24,7 +24,7 @@ import type {
   SyllabusSubject,
   TargetGoal,
 } from '../types/study';
-import { addDaysISO, getLocalISODate } from '../utils/dateUtils';
+import { addDaysISO, diffCalendarDays, getLocalISODate, isValidISODate } from '../utils/dateUtils';
 import {
   buildAiSyllabusPrompt,
   calculateSyllabusMatrixMetrics,
@@ -35,7 +35,11 @@ import {
   toggleChapterMilestoneInTree,
   toggleTopicMilestoneInTree,
 } from '../utils/syllabusEngine';
-import { normalizeSubject, validateTargetGoalInput } from '../utils/validation';
+import {
+  DEFAULT_DAILY_GOAL_HOURS,
+  normalizeSubject,
+  validateTargetGoalInput,
+} from '../utils/validation';
 import { ModalPortal } from './ModalPortal';
 
 interface SyllabusMatrixViewProps {
@@ -174,6 +178,15 @@ export function SyllabusMatrixView({
   const [inlineTopicDraft, setInlineTopicDraft] = useState('');
   const [promptCopied, setPromptCopied] = useState(false);
 
+  const dailyGoalHours = profile.dailyGoalHours ?? DEFAULT_DAILY_GOAL_HOURS;
+  const suggestTargetHoursForDate = (dateISO: string): number => {
+    const today = getLocalISODate();
+    const diffDays = isValidISODate(dateISO)
+      ? Math.max(1, diffCalendarDays(today, dateISO))
+      : 14;
+    return Math.min(2000, Math.round(diffDays * dailyGoalHours * 100) / 100);
+  };
+
   // Target editor drafts (shared by Syllabus onboarding gate & Edit Target modal)
   const [isTargetModalOpen, setIsTargetModalOpen] = useState(false);
   const [targetTitleDraft, setTargetTitleDraft] = useState(
@@ -183,8 +196,11 @@ export function SyllabusMatrixView({
     targetGoal?.targetDate || addDaysISO(getLocalISODate(), 14),
   );
   const [targetTimeDraft, setTargetTimeDraft] = useState(targetGoal?.targetTime || '09:00');
+  const [hasEditedTargetHours, setHasEditedTargetHours] = useState(false);
   const [targetHoursDraft, setTargetHoursDraft] = useState(
-    targetGoal?.targetTotalHours ? String(targetGoal.targetTotalHours) : '20',
+    targetGoal?.targetTotalHours
+      ? String(targetGoal.targetTotalHours)
+      : String(suggestTargetHoursForDate(addDaysISO(getLocalISODate(), 14))),
   );
   const [targetErrors, setTargetErrors] = useState<{
     targetDate?: string;
@@ -589,10 +605,16 @@ export function SyllabusMatrixView({
   };
 
   const handleOpenTargetEditor = () => {
+    const nextDate = targetGoal?.targetDate || addDaysISO(getLocalISODate(), 14);
     setTargetTitleDraft(targetGoal?.targetTitle || profile.className || '');
-    setTargetDateDraft(targetGoal?.targetDate || addDaysISO(getLocalISODate(), 14));
+    setTargetDateDraft(nextDate);
     setTargetTimeDraft(targetGoal?.targetTime || '09:00');
-    setTargetHoursDraft(targetGoal?.targetTotalHours ? String(targetGoal.targetTotalHours) : '20');
+    setHasEditedTargetHours(Boolean(targetGoal));
+    setTargetHoursDraft(
+      targetGoal?.targetTotalHours
+        ? String(targetGoal.targetTotalHours)
+        : String(suggestTargetHoursForDate(nextDate)),
+    );
     setTargetErrors({});
     setIsTargetModalOpen(true);
   };
@@ -690,7 +712,11 @@ export function SyllabusMatrixView({
                     className={`input mono ${targetErrors.targetDate ? 'input--error' : ''}`}
                     value={targetDateDraft}
                     onChange={(e) => {
-                      setTargetDateDraft(e.target.value);
+                      const nextDate = e.target.value;
+                      setTargetDateDraft(nextDate);
+                      if (!hasEditedTargetHours && isValidISODate(nextDate)) {
+                        setTargetHoursDraft(String(suggestTargetHoursForDate(nextDate)));
+                      }
                       setTargetErrors((p) => ({ ...p, targetDate: undefined }));
                     }}
                   />
@@ -725,6 +751,7 @@ export function SyllabusMatrixView({
                     className={`input mono ${targetErrors.targetTotalHours ? 'input--error' : ''}`}
                     value={targetHoursDraft}
                     onChange={(e) => {
+                      setHasEditedTargetHours(true);
                       setTargetHoursDraft(e.target.value);
                       setTargetErrors((p) => ({ ...p, targetTotalHours: undefined }));
                     }}
@@ -1344,7 +1371,11 @@ export function SyllabusMatrixView({
                       className={`input mono ${targetErrors.targetDate ? 'input--error' : ''}`}
                       value={targetDateDraft}
                       onChange={(e) => {
-                        setTargetDateDraft(e.target.value);
+                        const nextDate = e.target.value;
+                        setTargetDateDraft(nextDate);
+                        if (!hasEditedTargetHours && isValidISODate(nextDate)) {
+                          setTargetHoursDraft(String(suggestTargetHoursForDate(nextDate)));
+                        }
                         setTargetErrors((p) => ({ ...p, targetDate: undefined }));
                       }}
                     />
@@ -1379,6 +1410,7 @@ export function SyllabusMatrixView({
                       className={`input mono ${targetErrors.targetTotalHours ? 'input--error' : ''}`}
                       value={targetHoursDraft}
                       onChange={(e) => {
+                        setHasEditedTargetHours(true);
                         setTargetHoursDraft(e.target.value);
                         setTargetErrors((p) => ({ ...p, targetTotalHours: undefined }));
                       }}

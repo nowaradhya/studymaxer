@@ -50,8 +50,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const header = screen.getByRole('banner');
     expect(within(header).queryByText(/v\d+\.\d+\.\d+/i)).not.toBeInTheDocument();
 
-    // Footer holds v3.0.3 + Aradhya credit (no "Last deployed" text)
-    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.0.3');
+    // Footer holds v3.1.0 + Aradhya credit (no "Last deployed" text)
+    expect(screen.getByTestId('build-version-badge')).toHaveTextContent('v3.1.0');
     expect(screen.queryByText(/deployed/i)).not.toBeInTheDocument();
     const creditLink = screen.getByRole('link', { name: /^Aradhya$/i });
     expect(creditLink).toHaveAttribute('href', 'https://nowaradhya.vercel.app');
@@ -127,7 +127,8 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     fireEvent.click(within(dialog).getByRole('button', { name: /^Add$/ }));
     fireEvent.click(within(dialog).getByRole('button', { name: /Save & Launch App/i }));
 
-    expect(screen.getAllByText(/Sam · French B2/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Sam$/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/French B2/i)).toBeInTheDocument();
     expect(window.localStorage.getItem(MAIN_STORAGE_KEY)).toBeTruthy();
   });
 
@@ -382,5 +383,46 @@ describe('Study Maxer App Integration (/, /app, /demo, /sample, Subject Picker, 
     const persisted = JSON.parse(window.localStorage.getItem(MAIN_STORAGE_KEY) || '{}');
     expect(persisted.profile).toBeNull();
     expect(persisted.logs).toHaveLength(0);
+  });
+
+  it('defaults Daily Study Goal to 3h (21h/week), derives target hours, and allows changing Daily in Profile or Weekly separately', () => {
+    window.history.replaceState({}, '', '/app');
+    render(<App />);
+
+    // Onboarding defaults Daily Study Goal to 3 hours -> 21h weekly
+    expect(screen.getByLabelText(/Daily Study Goal \(hours\)/i)).toHaveValue(3);
+    expect(screen.getByText(/Weekly:\s*21h/i)).toBeInTheDocument();
+
+    signInWithNameAndClass('Riya', 'Class 10');
+    const guideDialog = screen.getByRole('dialog', { name: /Set Target & Add Syllabus/i });
+    fireEvent.click(within(guideDialog).getByRole('button', { name: /^Later$/i }));
+
+    // Dashboard shows derived 21h weekly goal & 3h/d pace
+    expect(screen.getByText(/0\.0h\s*\/\s*21h/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Daily:\s*3h\/d/i })).toBeInTheDocument();
+
+    // Opening Syllabus setup derives default exam Goal Hours from 3h/day * 14 days = 42h
+    openView(/Syllabus/i);
+    expect(screen.getByLabelText(/Goal Hours/i)).toHaveValue(42);
+
+    // Edit Daily Goal inside Profile Settings -> 4h/day derives 28h/week
+    fireEvent.click(screen.getByRole('button', { name: /Open profile settings/i }));
+    const profileDialog = screen.getByRole('dialog', { name: /Student Profile/i });
+    fireEvent.change(within(profileDialog).getByLabelText(/Daily Study Goal \(hours\)/i), {
+      target: { value: '4' },
+    });
+    expect(within(profileDialog).getByText(/Weekly:\s*28h/i)).toBeInTheDocument();
+    fireEvent.click(within(profileDialog).getByRole('button', { name: /Save Profile/i }));
+
+    openView(/Overview/i);
+    expect(screen.getByText(/0\.0h\s*\/\s*28h/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Daily:\s*4h\/d/i })).toBeInTheDocument();
+
+    // User can still change Weekly Goal independently on Dashboard
+    fireEvent.click(screen.getByRole('button', { name: /Edit weekly study hours goal/i }));
+    fireEvent.change(screen.getByLabelText(/Weekly target/i), { target: { value: '18' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+    expect(screen.getByText(/0\.0h\s*\/\s*18h/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Daily:\s*4h\/d/i })).toBeInTheDocument();
   });
 });

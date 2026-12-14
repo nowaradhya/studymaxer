@@ -14,14 +14,19 @@ import type { AppMode, AppRoute, StreamOption, StudentProfile } from '../types/s
 import { getBuildMetadata } from '../utils/buildInfo';
 import { getDeterministicCartoonAvatar, getRandomCartoonAvatar } from '../utils/cartoonAvatars';
 import { CLASS_QUICK_CHIPS, resolveTrackSuggestions } from '../utils/subjectCatalog';
-import { validateProfileInput } from '../utils/validation';
+import {
+  DEFAULT_DAILY_GOAL_HOURS,
+  deriveWeeklyGoalFromDaily,
+  validateDailyGoalInput,
+  validateProfileInput,
+} from '../utils/validation';
 import { AvatarCropModal } from './AvatarCropModal';
 import { SubjectPickerModal } from './SubjectPickerModal';
 
 interface ProfileOnboardingProps {
   mode: AppMode;
   route: AppRoute;
-  onLogin: (profile: StudentProfile) => void;
+  onLogin: (profile: StudentProfile, options?: { syncWeeklyFromDaily?: boolean }) => void;
   onNavigateRoute: (route: AppRoute) => void;
   canOneClickInstall: boolean;
   isInstalled: boolean;
@@ -49,8 +54,14 @@ export function ProfileOnboarding({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isDpModalOpen, setIsDpModalOpen] = useState(false);
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | undefined>();
+  const [dailyGoalDraft, setDailyGoalDraft] = useState(String(DEFAULT_DAILY_GOAL_HOURS));
+  const [dailyGoalChanged, setDailyGoalChanged] = useState(false);
   const [pendingSubmitAfterPicker, setPendingSubmitAfterPicker] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; className?: string }>({});
+  const [errors, setErrors] = useState<{
+    name?: string;
+    className?: string;
+    dailyGoal?: string;
+  }>({});
 
   const isSample = mode === 'sample';
   const buildInfo = getBuildMetadata();
@@ -79,8 +90,12 @@ export function ProfileOnboarding({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const res = validateProfileInput(name, className);
-    if (!res.isValid || !res.parsed) {
-      setErrors(res.errors);
+    const dailyRes = validateDailyGoalInput(dailyGoalDraft);
+    if (!res.isValid || !res.parsed || !dailyRes.isValid || dailyRes.value === undefined) {
+      setErrors({
+        ...res.errors,
+        dailyGoal: dailyRes.error,
+      });
       return;
     }
 
@@ -99,14 +114,18 @@ export function ProfileOnboarding({
       return;
     }
 
-    onLogin({
-      name: res.parsed.name,
-      className: className.trim() ? res.parsed.className : 'General',
-      stream: resolved.requiresStream ? stream : undefined,
-      subjects: activeSubjects,
-      avatarDataUrl:
-        avatarDataUrl || getDeterministicCartoonAvatar(res.parsed.name),
-    });
+    onLogin(
+      {
+        name: res.parsed.name,
+        className: className.trim() ? res.parsed.className : 'General',
+        stream: resolved.requiresStream ? stream : undefined,
+        subjects: activeSubjects,
+        avatarDataUrl:
+          avatarDataUrl || getDeterministicCartoonAvatar(res.parsed.name),
+        dailyGoalHours: dailyRes.value,
+      },
+      { syncWeeklyFromDaily: mode === 'main' || dailyGoalChanged },
+    );
   };
 
   const handleQuickDemoFill = () => {
@@ -256,6 +275,56 @@ export function ProfileOnboarding({
             )}
           </div>
 
+          <div className="field">
+            <div className="field-label" style={{ justifyContent: 'space-between' }}>
+              <label htmlFor="profile-daily-goal">Daily Study Goal (hours)</label>
+              <span className="pill-tag pill-tag--lime mono">
+                Weekly:{' '}
+                {Number.isFinite(Number(dailyGoalDraft)) &&
+                Number(dailyGoalDraft) > 0 &&
+                Number(dailyGoalDraft) <= 24
+                  ? deriveWeeklyGoalFromDaily(Number(dailyGoalDraft))
+                  : deriveWeeklyGoalFromDaily(DEFAULT_DAILY_GOAL_HOURS)}
+                h
+              </span>
+            </div>
+            <div className="chip-row" aria-label="Daily study goal presets">
+              {[2, 3, 4, 6].map((hrs) => (
+                <button
+                  key={hrs}
+                  type="button"
+                  className={`chip ${Number(dailyGoalDraft) === hrs ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    setDailyGoalDraft(String(hrs));
+                    setDailyGoalChanged(true);
+                    setErrors((p) => ({ ...p, dailyGoal: undefined }));
+                  }}
+                >
+                  {hrs}h/day
+                </button>
+              ))}
+            </div>
+            <input
+              id="profile-daily-goal"
+              type="number"
+              step="0.5"
+              min="0.5"
+              max="24"
+              className={`input mono ${errors.dailyGoal ? 'input--error' : ''}`}
+              value={dailyGoalDraft}
+              onChange={(e) => {
+                setDailyGoalDraft(e.target.value);
+                setDailyGoalChanged(true);
+                setErrors((p) => ({ ...p, dailyGoal: undefined }));
+              }}
+            />
+            {errors.dailyGoal && (
+              <span className="field-error" role="alert">
+                {errors.dailyGoal}
+              </span>
+            )}
+          </div>
+
           {subjectsCustomized && subjects.length > 0 && (
             <div className="selected-subjects-preview">
               <div className="field-label">
@@ -379,17 +448,25 @@ export function ProfileOnboarding({
 
           if (pendingSubmitAfterPicker) {
             const res = validateProfileInput(name, className);
-            if (res.isValid && res.parsed) {
-              onLogin({
-                name: res.parsed.name,
-                className: className.trim() ? res.parsed.className : 'General',
-                stream: nextStream,
-                subjects: nextSubjects,
-                avatarDataUrl:
-                  avatarDataUrl || getDeterministicCartoonAvatar(res.parsed.name),
-              });
+            const dailyRes = validateDailyGoalInput(dailyGoalDraft);
+            if (res.isValid && res.parsed && dailyRes.isValid && dailyRes.value !== undefined) {
+              onLogin(
+                {
+                  name: res.parsed.name,
+                  className: className.trim() ? res.parsed.className : 'General',
+                  stream: nextStream,
+                  subjects: nextSubjects,
+                  avatarDataUrl:
+                    avatarDataUrl || getDeterministicCartoonAvatar(res.parsed.name),
+                  dailyGoalHours: dailyRes.value,
+                },
+                { syncWeeklyFromDaily: mode === 'main' || dailyGoalChanged },
+              );
             } else {
-              setErrors(res.errors);
+              setErrors({
+                ...res.errors,
+                dailyGoal: dailyRes.error,
+              });
             }
           }
           setPendingSubmitAfterPicker(false);
