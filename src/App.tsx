@@ -379,7 +379,7 @@ export function App() {
             : buildEmptySyllabusSubjectsFromList(profile.subjects),
         uiState: {
           ...(prev.uiState ?? {}),
-          activeView: 'overview',
+          activeView: prev.uiState?.activeView ?? 'overview',
         },
       }));
       if (!hasExistingChapters) {
@@ -1661,7 +1661,6 @@ export function App() {
           onBackToApp={() => {
             externalPip.closeExternalFloating();
             studyRoom.setDisplayMode('background');
-            handleSelectView('overview');
           }}
           onStopAndLog={handleStopAndRedirectToStudy}
         />
