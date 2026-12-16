@@ -6,7 +6,15 @@
 
 **Study Maxer** is a dark-first, minimalist, offline-ready Progressive Web App (PWA) built to help students track daily study sessions, manage exam targets and daily pace, monitor rolling 7-day study goals, identify low-confidence subjects, and master their full syllabus across **Theory** and **Practice** percentages—persisted 100% locally in browser `localStorage` with zero backend servers, zero passwords, and zero tracking.
 
-Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
+Live App: **[https://studymaxerpro.vercel.app](https://studymaxerpro.vercel.app)** · Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
+
+---
+
+## Demo Video
+
+Click the preview card below or open [`docs/StudyMaxer-Buildathon-Demo.mp4`](./docs/StudyMaxer-Buildathon-Demo.mp4) to watch the full narrated walkthrough (`1440×900`, Desktop + Mobile PWA, AI Voiceover):
+
+[![Watch Study Maxer Demo Video](./docs/demo-poster.png)](./docs/StudyMaxer-Buildathon-Demo.mp4)
 
 ---
 
