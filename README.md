@@ -2,17 +2,19 @@
   <img src="./public/logo.svg" alt="Study Maxer Logo" width="76" />
 </p>
 
-# Study Maxer — Smart Study Planner
+# Study Maxer — Smart Study Planner (`v3.2.5`)
 
-**Study Maxer** is a dark-first, minimalist, offline-ready Progressive Web App (PWA) built to help students track daily study sessions, manage exam targets and daily pace, monitor rolling 7-day study goals, identify low-confidence subjects, and master their full syllabus across **Theory** and **Practice** percentages—persisted 100% locally in browser `localStorage` with zero backend servers, zero passwords, and zero tracking.
+**Study Maxer** is a dark-first, minimalist, offline-ready Progressive Web App (PWA) built to help students track daily study sessions, manage exam targets and daily pace, monitor rolling 7-day study goals, identify low-confidence subjects, and master their full syllabus across **Theory** and **Practice** percentages—persisted 100% locally in browser `localStorage` with zero backend servers, zero passwords, zero API keys, and zero personal tracking.
 
-Live App: **[https://studymaxerpro.vercel.app](https://studymaxerpro.vercel.app)** · Developed by **[Aradhya](https://nowaradhya.vercel.app)**.
+- **Live App (Vercel)**: **[https://studymaxerpro.vercel.app](https://studymaxerpro.vercel.app)**
+- **Public Repository**: **[https://github.com/nowaradhya/studymaxer](https://github.com/nowaradhya/studymaxer)**
+- **Developed by**: **[Aradhya](https://nowaradhya.vercel.app)**
 
 ---
 
-## Demo Video
+## Demo Video (`2:25` · 100% Dark Mode Walkthrough)
 
-Click the preview card below or open [`docs/StudyMaxer-Buildathon-Demo.mp4`](./docs/StudyMaxer-Buildathon-Demo.mp4) to watch the full narrated walkthrough (`1440×900`, Desktop + Mobile PWA, AI Voiceover):
+Click the preview card below or open [`docs/StudyMaxer-Buildathon-Demo.mp4`](./docs/StudyMaxer-Buildathon-Demo.mp4) to watch the full AI-voiced `1440×900` product walkthrough covering zero-login onboarding, all **F1–F6** mandatory workflows (strict validation, browser reload persistence proof, inline edit/delete + Undo, filters/search, live dashboard & weekly goal, dynamic smart alerts), **Syllabus Mastery %**, **Fullscreen Study Room + Compact Floating Capsule**, **Engineering Challenge Solved**, and smooth **`390×844` Mobile PWA** responsiveness:
 
 [![Watch Study Maxer Demo Video](./docs/demo-poster.png)](./docs/StudyMaxer-Buildathon-Demo.mp4)
 
@@ -47,6 +49,9 @@ Click the preview card below or open [`docs/StudyMaxer-Buildathon-Demo.mp4`](./d
 
 ### Offline Display Picture (DP) Crop, Rotate & Zoom Editor
 ![Study Maxer DP Editor](./docs/dp-editor-modal.png)
+
+### Log Session & Drift-Free Focus Timer
+![Study Maxer Log Session & Timer](./docs/log-timer-desktop.png)
 
 ### Mobile Full-Screen, Floating Timer, Prompt & Overview (`390×844` — 6-Tab Navigation)
 ![Study Maxer Mobile Fullscreen Study Mode](./docs/study-fullscreen-mobile.png)
@@ -112,6 +117,26 @@ Click the preview card below or open [`docs/StudyMaxer-Buildathon-Demo.mp4`](./d
 
 ---
 
+## Repository Structure & Privacy Guarantee
+
+```text
+├── public/                 # PWA manifest, Service Worker icons & Study Maxer vector logo
+├── docs/                   # Desktop/mobile verification screenshots, demo video & poster
+├── src/
+│   ├── components/         # Landing, Onboarding, Overview, Study Room, Syllabus, Target, History & Modals
+│   ├── hooks/              # Study Room timer, external PiP capsule, PWA install, theme & scroll hooks
+│   ├── types/              # Strict TypeScript interfaces for study logs, targets & syllabus trees
+│   ├── utils/              # Rolling 7-day math, alert rules, validation, storage & syllabus engine + tests
+│   ├── App.tsx             # Root router (/ , /app , /demo , /sample), state store & keyboard shortcuts
+│   └── styles.css          # Obsidian dark & light design system + responsive mobile capsule layout
+├── vercel.json             # Static SPA route rewrites for Vercel Hobby deployment
+└── vite.config.ts          # Vite 6 + Workbox PWA precache configuration
+```
+
+- **Zero Secrets & Zero Personal Data**: No `.env` credentials, API keys, external databases, auth servers, or real student personal details exist anywhere in the codebase or sample datasets. All study sessions, exam targets, syllabus milestones, and avatars remain strictly in the user's browser `localStorage`.
+
+---
+
 ## Local Development & Vercel Deployment
 
 ### Run Locally
@@ -145,8 +170,9 @@ npm run build
 | Language & Type Checking | **TypeScript 5.7** | Strict static typing across data models, validation, and analytics |
 | Build Tool & Dev Server | **Vite 6** (`vite`, `@vitejs/plugin-react`) | Fast local HMR, build-time version/timestamp injection, and production bundling |
 | Offline Canvas & PWA Tooling | **`vite-plugin-pwa`**, **Workbox**, **HTML5 Canvas** | Offline Service Worker precaching, client-side DP crop/rotate/zoom image processing, and offline PNG progress card export |
-| Icons & Graphic Assets | **`lucide-react`**, **Python 3.12 + Pillow (`PIL`)** | Crisp vector UI icons and custom SVG/PNG/JPEG Study Maxer emblem generation |
-| Testing & DOM Harness | **Vitest 3**, **Testing Library** (`@testing-library/react`, `@testing-library/jest-dom`), **`jsdom`** | Automated unit tests for date/analytics math and full-app integration tests |
+| Icons & Graphic Assets | **`lucide-react`**, **Python 3.12 + Pillow (`PIL`)** | Crisp vector UI icons and custom SVG/PNG/JPEG Study Maxer emblem & video slide cards |
+| Demo Capture & Media | **Playwright**, **Edge Neural TTS (`edge-tts`)**, **FFmpeg** | Automated `1440×900` Desktop & `390×844` Mobile recording, AI narration, and MP4 post-production |
+| Testing & DOM Harness | **Vitest 3**, **Testing Library** (`@testing-library/react`, `@testing-library/jest-dom`), **`jsdom`** | Automated unit tests for date/analytics/syllabus math and full-app integration tests |
 | Version Control & Hosting | **Git**, **GitHub**, **Vercel** | Source control, CI/static hosting, and SPA deployment |
 
 ---
